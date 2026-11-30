@@ -1,4 +1,4 @@
-// DS snapshot -> RasterIX fixed-function pipeline, offscreen color/coverage.
+// DS snapshot -> RasterIX fixed-function pipeline, offscreen RGBA and stencil.
 // GPL-3.0-or-later: linked with RasterIX. No Nintendo assets in this source.
 #include "zybo_rasterix.h"
 #include "tex.h"
@@ -60,8 +60,9 @@ struct ZyboRasterix {
     const char *prepare(const FrameSnapshot &f) {
         const auto &g = f.frame3d;
         if (g.polygon_count > GX_MAX_POLYGONS || g.vertex_count > GX_MAX_VERTICES) throw std::runtime_error("invalid geometry counts");
-        // First milestone follows the software reference's Z-buffer path.
-        // Effects beyond opaque/cutout geometry remain on that reference path.
+        if (g.disp3dcnt & (1u<<7)) return "fog is not implemented";
+        if (g.disp3dcnt & (1u<<5)) return "edge marking is not implemented";
+        if (g.disp3dcnt & (1u<<14)) return "clear-image mode is not implemented";
         VramMap map; vram_map_build(&map, f.vramcnt);
         unsigned bytes = 0, images = 0;
         for (unsigned i = 0; i < g.polygon_count; ++i) {
@@ -71,8 +72,8 @@ struct ZyboRasterix {
                 throw std::runtime_error("invalid polygon indices");
             if (p.viewport[0] > p.viewport[2] || p.viewport[1] > p.viewport[3] || p.viewport[3] > 191)
                 return "unsupported viewport";
-            if (((p.attr >> 16) & 31) == 0) return "wireframe polygon";
-            if (((p.attr >> 4) & 3) > 1) return "toon or shadow polygon";
+            if (((p.attr >> 16) & 31) == 0 && ((p.attr>>4)&3)!=3) return "wireframe polygon";
+            if (((p.attr >> 4) & 3) == 2) return "toon polygon";
             if (p.attr & (1u << 14)) return "equal-depth polygon";
             if (!(g.disp3dcnt & 1) || !((p.teximage >> 26) & 7)) continue;
             unsigned w = TEX_WIDTH(p.teximage), h = TEX_HEIGHT(p.teximage);
@@ -128,14 +129,19 @@ struct ZyboRasterix {
         glDisable(GL_SCISSOR_TEST); glDepthMask(GL_TRUE);
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
         glClearColor((c & 31)/31.0f, ((c >> 5)&31)/31.0f, ((c >> 10)&31)/31.0f, a);
-        glClearDepth(1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glStencilMask(0xff); glClearStencil((c>>24)&63);
+        glClearDepth(((g.clear_depth&0x7fff)*2+1)/65535.0);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        glEnable(GL_STENCIL_TEST);
         for (unsigned translucent=0;translucent<2;++translucent) for (unsigned i = 0; i < g.polygon_count; ++i) {
             const auto &p = g.polygons[i]; if (p.hidden) continue;
             const unsigned pa=(p.attr>>16)&31, fmt=(p.teximage>>26)&7, mode=(p.attr>>4)&3;
-            bool trans=pa<31 || fmt==1 || fmt==6;
+            const unsigned id=(p.attr>>24)&63;
+            bool trans=pa<31 || (mode!=1 && (fmt==1 || fmt==6)) || mode==3;
             if (trans != bool(translucent)) continue;
             if (trans && (g.disp3dcnt&8)) glEnable(GL_BLEND); else glDisable(GL_BLEND);
             glDepthMask(!trans || (p.attr&(1u<<11)) ? GL_TRUE:GL_FALSE);
+            glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
             glViewport(p.viewport[0], p.viewport[1], p.viewport[2]-p.viewport[0]+1, p.viewport[3]-p.viewport[1]+1);
             const Texture *t = textureIndex[i] < 0 ? nullptr : &textures[textureIndex[i]];
             // Alpha slices retain all 32 DS alpha levels and RGB555 on a 16-bit
@@ -144,7 +150,14 @@ struct ZyboRasterix {
             for(unsigned ta=t ? 0:31;ta<32;++ta) {
             if(t && (!(t->alphas&(1u<<ta)) || (ta==0 && mode!=1))) continue;
             unsigned alpha=mode==1 ? pa : (((ta+1)*(pa+1)-1)>>5);
+            if(mode==3 && id==0) alpha=31;
             if(!alpha || ((g.disp3dcnt&4) && alpha<=g.alpha_ref)) continue;
+            if(mode!=3) {
+                glDepthMask(alpha==31 || (p.attr&(1u<<11)) ? GL_TRUE:GL_FALSE);
+                glStencilMask(0x7f);
+                glStencilFunc(alpha<31 ? GL_NOTEQUAL:GL_ALWAYS, id | (alpha<31 ? 0x40:0),0x7f);
+                glStencilOp(GL_KEEP,GL_KEEP,GL_REPLACE);
+            }
             if (t) {
                 glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D,t->layers[ta]);
                 glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
@@ -162,6 +175,7 @@ struct ZyboRasterix {
                     glTexEnvi(GL_TEXTURE_ENV,GL_SOURCE1_ALPHA,GL_PRIMARY_COLOR);
                 }
             } else glDisable(GL_TEXTURE_2D);
+            auto draw=[&]() {
             glBegin(GL_TRIANGLE_FAN);
             for (unsigned k = 0; k < p.count; ++k) {
                 const auto &v = g.vertices[p.first+k];
@@ -170,6 +184,24 @@ struct ZyboRasterix {
                 glVertex4f(v.x/4096.0f, v.y/4096.0f, v.z/4096.0f, v.w/4096.0f);
             }
             glEnd();
+            };
+            if(mode==3) {
+                glDepthMask(GL_FALSE); glStencilMask(0x80);
+                glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+                if(id==0) {
+                    glStencilFunc(GL_ALWAYS,0x80,0xff);
+                    glStencilOp(GL_KEEP,GL_REPLACE,GL_KEEP);
+                    draw(); // record only where the shadow volume fails depth
+                } else {
+                    glStencilFunc(GL_EQUAL,0x80|id,0xbf);
+                    glStencilOp(GL_KEEP,GL_KEEP,GL_ZERO);
+                    draw(); // prevent a surface from shadowing its own ID
+                    glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+                    glStencilFunc(GL_EQUAL,0x80,0x80);
+                    glStencilOp(GL_KEEP,GL_KEEP,GL_ZERO);
+                    draw();
+                }
+            } else draw();
             }
         }
         checkGL();

@@ -8,6 +8,7 @@
 *.bin
 *.sav
 *.dsv
+*.snapshot
 *.xpr
 *.jou
 *.log

@@ -12,5 +12,5 @@
     "scanout": "0x01e00000"
   },
   "registers": {"dma": "0x40400000", "gpio": "0x41200000"},
-  "rasterix": {"texture_units": 1, "texture_size": 256, "texture_cache_bytes": 8192, "texture_page_bytes": 2048, "fixed_precision": 18, "mipmapping": false, "filtering": false, "fog": true, "stencil": true}
+  "rasterix": {"texture_units": 1, "texture_size": 1024, "texture_cache_bytes": 8192, "texture_page_bytes": 2048, "fixed_precision": 18, "mipmapping": false, "filtering": false, "fog": true, "stencil": true}
 }

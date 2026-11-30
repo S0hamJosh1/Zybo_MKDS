@@ -7,11 +7,13 @@ a DS-sized framebuffer. The CPU still composes and presents both screens.
 ## Current scope
 
 Implemented: clip-space triangles/quads, per-polygon viewport, vertex color,
-perspective texture coordinates, opaque depth testing, binary-alpha textures,
+perspective texture coordinates, depth testing, fractional polygon/texture alpha,
 modulate/decal, nearest sampling, repeat/clamp, and mirrored texture expansion.
 Textures are decoded from each snapshot's VRAM and palette using the upstream
 decoder, then uploaded as RGB5_A1. Mirrors double the corresponding dimension;
-the expanded texture must fit the configured 256x256 TMU limit.
+the expanded texture must fit the configured 1024x1024 limit. The texture cache
+remains 8 KiB. A pinned-upstream upload bug was fixed: large base textures visited
+mip slots beyond the original nine-entry array even with mipmapping disabled.
 
 The prepared EF core now stores RGBA8888 offscreen, with one readback. HDMI
 scanout remains RGB565. The matching DS blender preserves source RGB over an
@@ -23,12 +25,18 @@ polygon alpha applied to each draw. This retains all 32 original alpha levels
 without reducing RGB precision or rasterizing pixels on the CPU. Extra texture
 uploads and draws are a performance tradeoff requiring board measurement.
 
-Wireframe, equal-depth, toon/shadow polygons,
+Eight-bit stencil retains six-bit polygon IDs, a translucent marker, and a shadow
+mask. Repeated translucent IDs do not blend twice. Shadow masks record depth
+failures; shadow draws exclude their own surface ID. Clear depth is respected.
+The compact stencil register has a project-specific 32-bit layout and supports
+only the four test masks and four write masks used by this renderer.
+
+Wireframe, equal-depth, toon, enabled fog/edge marking/clear-image modes,
 and over-limit textures cause whole-frame software fallback *before* submission.
 No partially rendered frame is presented. This follows the existing software
-reference's approximate Z-buffer behavior, not exact DS rasterization: W-buffer,
-fog, edge marking, clear-image/depth semantics, and polygon-ID behavior still
-need work. The original software fallback also has these limitations. Do not
+reference's approximate Z-buffer behavior, not exact DS rasterization: W-buffer
+precision, DS anti-aliasing, and those unsupported modes still need work.
+The original software fallback also has limitations. Do not
 describe this as complete DS graphics compatibility or a speedup yet.
 
 ## Build and enable
@@ -54,6 +62,12 @@ counts are render calls, not every simulated game frame.
 `MKDS_RIX_TRACE=1` logs effects per rendered snapshot. `MKDS_RIX_STRICT=1`
 rejects any fallback; `MKDS_RIX_STRICT=driving` rejects it while the player drives.
 These checks do not turn the model into FPGA hardware.
+`bash scripts/test_rasterix_driving.sh /path/to/US.nds` enables `MKDS_EVERY=1`
+and verifies 4,501 rendered snapshots, at least 1,000 driving snapshots, and zero
+fallback. PNGs remain sampled every 100 frames. Allow several minutes under QEMU.
+`MKDS_RIX_CAPTURE=/private/path/frame.snapshot` saves the latest raw snapshot for
+`zybo_rix_smoke frame.snapshot` replay. Snapshots contain game assets; keep them
+private and out of Git. The format is a debugging ABI, not a portable save format.
 
 Run `bash scripts/test_rasterix_model.sh` after creating a Linux staging build.
 It tests clear transparency, triangle orientation, depth occlusion, RGB/coverage
@@ -62,6 +76,11 @@ output, and context reuse. It does not validate RTL or hardware DMA.
 It also checks fractional clear/polygon alpha and every A5I3 alpha value.
 `bash scripts/test_rasterix_rtl.sh` independently simulates the matching blender
 over every source/destination alpha pair, randomized RGB, and CE stalls.
+It also simulates the modified fragment pipeline's IDs, shadow writes, alpha
+rejection and backpressure. `python scripts/check_rasterix_elaboration.py` uses
+Verilator 5.026 or newer (optional `VERILATOR=/path/to/verilator`) to elaborate the
+complete EF wrapper at the board's parameters. Upstream warnings remain in
+`build/rasterix-elaboration.log`; this is not a clean lint or Vivado timing pass.
 
 ## Pinned upstream adaptations
 
@@ -74,6 +93,11 @@ over every source/destination alpha pair, randomized RGB, and CE stalls.
   host memory. Hardware commands retain their physical addresses.
 - Model texture sampling treats S and T wrapping independently and initializes
   disabled texture attributes instead of reading indeterminate values.
+- RGBA framebuffer, DS blend, eight-bit masked stencil, and larger texture upload
+  support are paired in `scripts/rasterix_effects.py` and `hardware/rtl/ZyboDsBlend.v`.
+- The command parser drains fragments and outstanding AXI writes between
+  triangles. The EF memory path has no read-after-write hazard protection;
+  retaining the upstream overlapping-triangle fast path would corrupt blending.
 
 Readback uses `pipeline().readBackColorBuffer`, which emits commit/fence commands.
 `glFinish` and `glFlush` are stubs in this revision and are not used as fences.
@@ -90,10 +114,9 @@ unverified. Do not substitute the upstream example DMA-proxy driver.
 
 ## US game evidence
 
-An ARM/QEMU run completed 3,600 simulated frames with RasterIX model mode enabled:
-93 calls rendered visible geometry, 27 cleared empty scenes, and 39 used software
-fallback. The course intro (including road, grandstand, sky, and track textures)
-was visually inspected. Fractional-alpha textures in character selection and
-translucent/large-mirrored textures during racing still trigger fallback.
-These are model results, not FPGA performance numbers or a complete accelerated
-race. Headless capture/dump behavior means render-call counts differ from frames.
+An ARM/QEMU run completed 4,500 simulated frames with strict RasterIX model mode:
+141 geometry calls, 27 empty clears, and **zero fallback**. Driving screenshots
+show the race, translucent smoke, track textures, and the 2D HUD. This initial
+run sampled screenshot/capture frames; use the every-frame regression above for
+stronger coverage. It is one scripted race segment, not all courses/items or a
+completed race, and provides no FPGA performance measurement.

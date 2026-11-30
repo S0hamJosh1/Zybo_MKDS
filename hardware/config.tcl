@@ -10,7 +10,7 @@ set cfg(scanout) {0x0fe00000}
 set cfg(dma_addr) {0x40400000}
 set cfg(gpio_addr) {0x41200000}
 set cfg(rix_texture_units) {1}
-set cfg(rix_texture_size) {256}
+set cfg(rix_texture_size) {1024}
 set cfg(rix_texture_cache_bytes) {8192}
 set cfg(rix_texture_page_bytes) {2048}
 set cfg(rix_fixed_precision) {18}

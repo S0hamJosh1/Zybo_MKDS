@@ -21,9 +21,10 @@ board-validated FPGA port yet**.
 **Not yet verified:** Vivado project creation, IP validation, synthesis, FPGA
 resource fit, timing closure, or board booting. The US game cross-build and a
 3,600-frame native ARM run through menus into a race passed under QEMU user mode.
-The game currently selects software rendering;
-an initial offscreen RasterIX adapter now passes model tests and renders supported
-game frames, with explicit software fallback for others. Audio and
+The optional offscreen RasterIX path now preserves fractional alpha and renders
+shadow effects. A strict 4,500-frame scripted run passed with zero fallback on
+its screenshot/capture frames; model and fragment RTL tests also pass. See
+[RasterIX validation and remaining limits](docs/RASTERIX.md). Audio and
 complete Linux image packaging are pending. See [status](docs/STATUS.md).
 
 ## Get the dependencies
@@ -34,6 +35,7 @@ Requires Git and Python 3.10 or newer:
 python scripts/fetch_dependencies.py
 python scripts/generate_config.py
 python scripts/prepare_hardware.py
+python scripts/prepare_rasterix.py
 ```
 
 Dependencies live in ignored `third_party/` checkouts. Their exact revisions are

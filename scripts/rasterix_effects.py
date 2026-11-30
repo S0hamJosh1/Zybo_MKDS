@@ -8,13 +8,15 @@ from prepare_port import replace_once
 
 
 def prepare_effects(source, dest):
+    edited = set()
     def edit(path, replacements):
         target = dest / path
-        text = (target if target.exists() and path.startswith('lib/') else source / path).read_text()
+        text = (target if path in edited or (target.exists() and path.startswith('lib/')) else source / path).read_text()
         for before, after in replacements:
             text = replace_once(text, before, after)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, newline='\n')
+        edited.add(path)
 
     edit('lib/gl/renderer/softwarerasterizer/SoftwareRasterizationInstance.hpp', [
         ('Framebuffer<uint16_t> m_colorBuffer', 'Framebuffer<uint32_t> m_colorBuffer')])
@@ -63,3 +65,106 @@ def prepare_effects(source, dest):
         ('.s_frag_wstrb({ (PIXEL_WIDTH / 8) { &ColorBufferReduceMask(m_color_wstrb) } })', '.s_frag_wstrb(m_color_wstrb)'),
         ('.m_color_rdata(ColorBufferExpandVec(RGB5652XXX(m_color_rdata), DEFAULT_ALPHA_VAL))', '.m_color_rdata(m_color_rdata)')])
     edit('rtl/RasterIX/PerFragmentPipeline.v', [('    ColorBlender #(', '    ZyboDsBlend #(')])
+    prepare_stencil(edit)
+    # Use the warning spelling supported by Ubuntu 22.04's Verilator 4 as well
+    # as current releases. Simulation/synthesis logic is unchanged.
+    edit('rtl/RasterIX/AttributeInterpolationX.v', [
+        ('lint_off WIDTHTRUNC','lint_off WIDTH'),('lint_on WIDTHTRUNC','lint_on WIDTH')])
+    edit('rtl/RasterIX/RasterizerCommands.vh', [])
+    # Upstream allocates only nine LOD slots even when mipmaps are disabled;
+    # getLevels() still visits them while uploading a large base texture.
+    edit('lib/gl/renderer/TextureObject.hpp', [('MAX_LOD { 9 }','MAX_LOD { 11 }')])
+    # StreamFramebuffer has no RAW hazard protection. Alpha and shadow draws
+    # revisit the same pixels, so drain earlier fragments and AXI writes first.
+    edit('rtl/RasterIX/CommandParser.v', [
+        ('&& (triangleFastPath || !pixelInPipeline)',
+         '&& !pixelInPipeline && !framebufferWritesPending && !textureMemoryTransactionsPending')])
+
+
+def prepare_stencil(edit):
+    # Eight-bit DS stencil in one 32-bit register: compact the only test/write
+    # masks used by this backend into two-bit selectors. Reject other masks.
+    edit('lib/gl/renderer/registers/StencilReg.hpp', [
+        ('#include <cstdint>', '#include <cstdint>\n#include <stdexcept>'),
+        ('MAX_STENCIL_VAL { 0xf }', 'MAX_STENCIL_VAL { 0xff }'),
+        ('m_regVal.fields.mask = (std::min)(val, MAX_STENCIL_VAL)', 'm_regVal.fields.mask = encodeMask(val, false)'),
+        ('m_regVal.fields.stencilMask = (std::min)(val, MAX_STENCIL_VAL)', 'm_regVal.fields.stencilMask = encodeMask(val, true)'),
+        ('return m_regVal.fields.mask;', 'return decodeMask(m_regVal.fields.mask, false);'),
+        ('return m_regVal.fields.stencilMask;', 'return decodeMask(m_regVal.fields.stencilMask, true);'),
+        ('mask { 0xf }', 'mask { 0 }'), ('stencilMask { 0xf }', 'stencilMask { 0 }'),
+        ('uint32_t mask : 4;', 'uint32_t mask : 2;'), ('uint32_t ref : 4;', 'uint32_t ref : 8;'),
+        ('uint32_t clearStencil : 4;', 'uint32_t clearStencil : 8;'),
+        ('uint32_t stencilMask : 4;', 'uint32_t stencilMask : 2;'),
+        ('    union RegVal', '''    static uint8_t decodeMask(unsigned v, bool write) {
+        const uint8_t masks[2][4]={{0xff,0x7f,0xbf,0x80},{0xff,0x7f,0x80,0}};
+        return masks[write][v];
+    }
+    static unsigned encodeMask(uint8_t v, bool write) {
+        for(unsigned i=0;i<4;++i) if(decodeMask(i,write)==v) return i;
+        throw std::runtime_error("unsupported Zybo DS stencil mask");
+    }
+    union RegVal''')])
+    edit('lib/gl/renderer/softwarerasterizer/StencilOp.hpp', [('MAX_STENCIL_VALUE { 15 }','MAX_STENCIL_VALUE { 255 }')])
+    edit('lib/gl/renderer/softwarerasterizer/SoftwareRasterizationInstance.hpp', [
+        ('TestFunc<uint8_t> m_stencilFunc {};','TestFunc<uint8_t> m_stencilFunc {};\n    uint8_t m_stencilTestMask = 255;')])
+    edit('lib/gl/renderer/softwarerasterizer/SoftwareRasterizationInstance.cpp', [
+        ('m_stencilFunc.check(stencil)', 'm_stencilFunc.check(stencil & m_stencilTestMask)'),
+        ('m_stencilFunc.setReferenceValue(reg.getRef() & reg.getStencilMask());',
+         'm_stencilTestMask = reg.getMask();\n    m_stencilFunc.setReferenceValue(reg.getRef() & reg.getMask());'),
+        ('''            if (m_stencilOp.getEnable())
+            {
+                const uint8_t newStencilValue = m_stencilOp.op(stencil, zPass, stencilPass);
+                m_stencilBuffer.writeFragment(newStencilValue, fmd.index, fmd.spx, fmd.spy);
+            }
+
+            if (zPass && stencilPass)''', '''            // Texture/alpha rejection must precede stencil writes, including
+            // the masked draws used to preserve fractional texture alpha.
+            if (true)'''),
+        ('''                if (m_alphaFunc.check(texEnvTexel1[3]))
+                {''', '''                if (m_alphaFunc.check(texEnvTexel1[3]))
+                {
+                    if (m_stencilOp.getEnable()) {
+                        m_stencilBuffer.writeFragment(m_stencilOp.op(stencil,zPass,stencilPass), fmd.index,fmd.spx,fmd.spy);
+                    }
+                    if (!(zPass && stencilPass)) { m_rasterizer.walk(); continue; }''')])
+    defs=[]
+    for name,width in [('MASK',2),('REF',8),('CLEAR_STENICL',8),('STENICL_MASK',2)]:
+        defs.append((f'RENDER_CONFIG_STENCIL_BUFFER_{name}_SIZE = 4;',f'RENDER_CONFIG_STENCIL_BUFFER_{name}_SIZE = {width};'))
+    defs.append(('localparam STENCIL_OP_KEEP = 0;', '''function [7:0] zyboStencilTestMask;
+    input [1:0] selector;
+    begin case(selector)
+        0: zyboStencilTestMask=8'hff; 1: zyboStencilTestMask=8'h7f;
+        2: zyboStencilTestMask=8'hbf; 3: zyboStencilTestMask=8'h80;
+    endcase end
+endfunction
+function [7:0] zyboStencilWriteMask;
+    input [1:0] selector;
+    begin case(selector)
+        0: zyboStencilWriteMask=8'hff; 1: zyboStencilWriteMask=8'h7f;
+        2: zyboStencilWriteMask=8'h80; 3: zyboStencilWriteMask=0;
+    endcase end
+endfunction
+localparam STENCIL_OP_KEEP = 0;'''))
+    edit('rtl/RasterIX/RegisterAndDescriptorDefines.vh',defs)
+    edit('rtl/RasterIX/RasterIXCoreEF.v', [
+        ('localparam STENCIL_WIDTH = 4,','localparam STENCIL_WIDTH = 8,'),
+        ('.s_frag_wstrb(&m_stencil_wstrb)', '.s_frag_wstrb(|m_stencil_wstrb)')])
+    edit('rtl/RasterIX/RasterIXRenderCore.v', [
+        ('localparam STENCIL_WIDTH = 4,','localparam STENCIL_WIDTH = 8,'),
+        ('confStencilBufferConfig[RENDER_CONFIG_STENCIL_BUFFER_STENICL_MASK_POS +: RENDER_CONFIG_STENCIL_BUFFER_STENICL_MASK_SIZE - (RENDER_CONFIG_STENCIL_BUFFER_STENICL_MASK_SIZE - STENCIL_WIDTH)]',
+         'zyboStencilWriteMask(confStencilBufferConfig[RENDER_CONFIG_STENCIL_BUFFER_STENICL_MASK_POS +: 2])')])
+    edit('rtl/RasterIX/PerFragmentPipeline.v', [
+        ('parameter STENCIL_WIDTH = 4,','parameter STENCIL_WIDTH = 8,'),
+        ('confStencilBufferConfig[RENDER_CONFIG_STENCIL_BUFFER_MASK_POS +: RENDER_CONFIG_STENCIL_BUFFER_MASK_SIZE - (STENCIL_WIDTH - RENDER_CONFIG_STENCIL_BUFFER_MASK_SIZE)]',
+         'zyboStencilTestMask(confStencilBufferConfig[RENDER_CONFIG_STENCIL_BUFFER_MASK_POS +: 2])'),
+        ('.enable(confFeatureEnable[RENDER_CONFIG_FEATURE_ENABLE_STENCIL_TEST_POS])',
+         '.enable(confFeatureEnable[RENDER_CONFIG_FEATURE_ENABLE_STENCIL_TEST_POS] && step1_alphaTestTmp)'),
+        ('    ValueDelay #(\n        .VALUE_SIZE(STENCIL_WIDTH), \n        .DELAY(1)\n    ) step1_stencilDelay', '''    wire [7:0] zyboWriteMask = zyboStencilWriteMask(confStencilBufferConfig[RENDER_CONFIG_STENCIL_BUFFER_STENICL_MASK_POS +: 2]);
+    wire [7:0] zyboOldStencil;
+    ValueDelay #(.VALUE_SIZE(8), .DELAY(1)) zyboOldStencilDelay
+        (.clk(aclk), .ce(ce), .in(step1_destinationStencil), .out(zyboOldStencil));
+    ValueDelay #(
+        .VALUE_SIZE(STENCIL_WIDTH),
+        .DELAY(1)
+    ) step1_stencilDelay'''),
+        ('.in(step1_stencilTmp)', '.in((step1_stencilTmp & zyboWriteMask) | (zyboOldStencil & ~zyboWriteMask))')])

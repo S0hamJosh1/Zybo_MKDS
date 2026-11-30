@@ -20,9 +20,13 @@
 - RasterIX model tests pass for depth, orientation, binary coverage, cutout
   textures, mirrors, mixed-axis wrapping, viewports, fallback, and repeated
   context creation on native Linux and the ARM32 build under QEMU.
-- A second US 3,600-frame ARM/QEMU run with the RasterIX model completed:
-  93 geometry render calls, 27 empty clears, and 39 software fallbacks.
-  Race-intro imagery was inspected. Driving still falls back for translucency.
+- A strict US 4,500-frame ARM/QEMU run with the RasterIX model completed:
+  141 geometry calls, 27 empty clears, zero software fallbacks on its sampled
+  screenshot/capture frames. Driving and translucent smoke imagery was inspected.
+- Fractional clear/polygon alpha, every A5I3 alpha value, mirrored 1024-wide
+  texture upload, six-bit polygon IDs, and shadows pass model tests.
+- Blender and fragment-stencil RTL simulations pass, including backpressure.
+  Full EF core elaborates with Verilator 5.026; upstream lint warnings remain.
 - The DMA kernel module compiles against Linux 5.15 x86-64 headers (not loaded).
   Board DMA game frontend and asset-free smoke test cross-compile for ARM32.
 
@@ -45,9 +49,9 @@
 - Full Vivado validation, synthesis, implementation, utilization and timing.
 - Validate the project DMA driver and recipe against the PetaLinux board kernel,
   then exercise interrupts, readback, timeout recovery, and DDR visibility.
-- Extend the initial offscreen game-to-RasterIX backend beyond opaque/cutout
-  frames. Two-pass coverage preserves binary alpha; fractional DS alpha and
-  special effects still fall back to the software reference. See RASTERIX.md.
+- Broader graphics compatibility: toon, fog, edge marking, clear-image mode,
+  wireframe, equal-depth and DS W-buffer/anti-aliasing precision. Fractional alpha
+  and race shadows are implemented; see RASTERIX.md for tested scope.
 - Display presentation synchronization: the software baseline writes one
   scanout buffer and may tear. The CDC test alone does not prove tear-free
   rendering or absence of stale DDR transactions.

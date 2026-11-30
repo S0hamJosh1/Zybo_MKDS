@@ -7,6 +7,7 @@
 static ZyboRasterix *ctx;
 static unsigned long rendered, fallback;
 static unsigned long geometry, clears;
+static unsigned long driving;
 static char last_reason[160];
 static void trace_frame(const FrameSnapshot *f) {
     if (!getenv("MKDS_RIX_TRACE")) return;
@@ -24,13 +25,22 @@ static void trace_frame(const FrameSnapshot *f) {
         formats[4],formats[5],formats[6],formats[7],fractional,equal,fog);
 }
 static void finish(void) {
-    fprintf(stderr, "RasterIX summary: rendered=%lu geometry=%lu clears=%lu fallback=%lu mode=%s\n", rendered, geometry, clears, fallback, zybo_rix_mode());
+    fprintf(stderr, "RasterIX summary: rendered=%lu geometry=%lu clears=%lu driving=%lu fallback=%lu mode=%s\n", rendered, geometry, clears, driving, fallback, zybo_rix_mode());
     zybo_rix_destroy(ctx); ctx = NULL;
 }
 void zybo_render_3d(const Gx3dFrame *gx, const FrameSnapshot *f, uint32_t *out) {
     if (!getenv("MKDS_RASTERIX") || strcmp(getenv("MKDS_RASTERIX"), "1")) { soft3d_render(gx, f, out); return; }
     char why[160];
     trace_frame(f);
+    const char *capture=getenv("MKDS_RIX_CAPTURE");
+    if(capture) {
+        FILE *file=fopen(capture,"wb");
+        uint32_t size=sizeof(*f);
+        if(!file) { perror("RasterIX snapshot capture"); exit(1); }
+        int ok=fwrite(&size,sizeof(size),1,file)==1 && fwrite(f,sizeof(*f),1,file)==1;
+        if(fclose(file)) ok=0;
+        if(!ok) { fprintf(stderr,"RasterIX snapshot write failed\n"); exit(1); }
+    }
     if (!ctx) {
         ctx = zybo_rix_create(why, sizeof(why));
         if (!ctx) { fprintf(stderr, "RasterIX initialization failed: %s\n", why); exit(1); }
@@ -40,6 +50,7 @@ void zybo_render_3d(const Gx3dFrame *gx, const FrameSnapshot *f, uint32_t *out) 
     if (status < 0) { fprintf(stderr, "RasterIX failed: %s\n", why); exit(1); }
     if (status) {
         ++rendered;
+        driving += !!f->driving;
         unsigned visible=0;
         for(unsigned i=0;i<gx->polygon_count;i++) visible += !gx->polygons[i].hidden;
         if (visible) ++geometry; else ++clears;

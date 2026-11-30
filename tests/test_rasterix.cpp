@@ -14,6 +14,7 @@ extern const uint32_t g_vram_bank_size[9] = {0x20000,0x20000,0x20000,0x20000,0x1
 }
 static void triangle(FrameSnapshot &f, int z, unsigned r, unsigned g, unsigned b) {
     auto &gx = f.frame3d; unsigned n = gx.polygon_count++, v = gx.vertex_count;
+    gx.clear_depth=0x7fff;
     auto &p = gx.polygons[n]; p.first=v; p.count=3; p.attr=31u<<16;
     p.viewport[2]=255; p.viewport[3]=191;
     const int xy[3][2]={{-3072,3072},{-3072,0},{0,3072}}; // top-left quarter
@@ -22,11 +23,19 @@ static void triangle(FrameSnapshot &f, int z, unsigned r, unsigned g, unsigned b
         a.x=xy[i][0]; a.y=xy[i][1]; a.z=z; a.w=4096; a.r=r; a.g=g; a.b=b;
     }
 }
-int main() {
+int main(int argc,char **argv) {
     std::printf("Testing %s\n",zybo_rix_mode());
     char why[160]; auto *ctx=zybo_rix_create(why,sizeof(why));
     if (!ctx) { std::fprintf(stderr,"%s\n",why); return 1; }
     auto f=std::make_unique<FrameSnapshot>(); std::vector<uint32_t> out(256*192), ref(out.size());
+    if(argc==2) {
+        FILE *file=std::fopen(argv[1],"rb"); assert(file);
+        uint32_t size=0; assert(std::fread(&size,sizeof(size),1,file)==1 && size==sizeof(*f));
+        assert(std::fread(f.get(),sizeof(*f),1,file)==1); assert(std::fgetc(file)==EOF); std::fclose(file);
+        int result=zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why));
+        std::printf("Replay frame %llu: status=%d %s\n",(unsigned long long)f->number,result,why);
+        zybo_rix_destroy(ctx); return result==1 ? 0:1;
+    }
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     for (auto p:out) assert(p==0); // transparent clear
     triangle(*f,0,31,0,0);
@@ -90,6 +99,46 @@ int main() {
         assert((out[40*256+50]>>24)==a);
         if(a) assert((out[40*256+50]&255)>240);
     }
+    // Mirror a 512x8 direct texture into 1024x8. Upload must not overrun the
+    // upstream texture object's old nine-entry mip-level array.
+    *f=FrameSnapshot{}; triangle(*f,0,31,31,31);
+    f->frame3d.disp3dcnt=1; f->vramcnt[0]=0x83;
+    f->frame3d.polygons[0].teximage=(7u<<26)|(6u<<20)|(1u<<16)|(1u<<18);
+    for(unsigned i=0;i<512*8;++i) { f->vram[i*2]=31; f->vram[i*2+1]=0x80; }
+    for(unsigned i=0;i<3;++i) f->frame3d.vertices[i].s=1014*16;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]>>24)==31 && (out[40*256+50]&255)>240);
+    // Polygon IDs use all six bits; repeated translucent IDs must not double blend.
+    *f=FrameSnapshot{}; f->frame3d.disp3dcnt=8;
+    f->frame3d.clear_color=(31u<<10)|(31u<<16);
+    triangle(*f,0,31,0,0); triangle(*f,-1024,31,0,0);
+    for(unsigned i=0;i<2;++i) f->frame3d.polygons[i].attr=(15u<<16)|(47u<<24);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]&255)>=120 && (out[40*256+50]&255)<=130);
+    f->frame3d.polygons[1].attr=(15u<<16)|(48u<<24);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]&255)>180); // distinct IDs blend again
+    // Shadow mask on depth failure, shadow drawing, and same-ID exclusion.
+    *f=FrameSnapshot{}; f->frame3d.disp3dcnt=8;
+    triangle(*f,0,31,31,31); f->frame3d.polygons[0].attr|=33u<<24;
+    triangle(*f,2048,0,0,0); f->frame3d.polygons[1].attr=(3u<<4)|(15u<<16);
+    triangle(*f,-2048,0,0,0); f->frame3d.polygons[2].attr=(3u<<4)|(15u<<16)|(34u<<24);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]&255)>=120 && (out[40*256+50]&255)<=130);
+    f->frame3d.polygons[2].attr=(3u<<4)|(15u<<16)|(33u<<24);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]&255)>240); // own surface remains unshadowed
+    for(unsigned i=3;i<6;++i) f->frame3d.vertices[i].z=-3072;
+    f->frame3d.polygons[2].attr=(3u<<4)|(15u<<16)|(34u<<24);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]&255)>240); // no depth failure, no shadow
+    f->frame3d.clear_depth=0;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(out[40*256+50]==0); // all geometry is beyond the near clear depth
+    f->frame3d.disp3dcnt|=0x80;
+    std::fill(out.begin(),out.end(),0xdeadbeef);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==0);
+    for(auto p:out) assert(p==0xdeadbeef); // never silently omit enabled fog
     // Repeated render and destroy/recreate must not retain textures or stale state.
     zybo_rix_destroy(ctx); ctx=zybo_rix_create(why,sizeof(why)); assert(ctx);
     *f=FrameSnapshot{}; f->frame3d.clear_color=31u | (31u<<16);

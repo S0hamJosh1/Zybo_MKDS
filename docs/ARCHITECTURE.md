@@ -65,7 +65,7 @@ This baseline can slow the simulation when rendering misses its budget. It is a
 correctness/bring-up path, not the final presentation scheduler. Audio output
 and optimized frame scheduling are pending.
 
-The optional RasterIX path substitutes offscreen color/coverage rendering for
+The optional RasterIX path substitutes offscreen RGBA8888/stencil rendering for
 the 3D stage on supported frames, then reuses that same compositor and capture
 path. It uses a fenced readback, never a display-buffer swap. Unsupported frames
 fall back as a whole. The project DMA module and userspace library share a
