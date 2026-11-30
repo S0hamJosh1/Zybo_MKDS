@@ -3,9 +3,10 @@ import argparse
 import hashlib
 from pathlib import Path
 
-EXPECTED_CODE = b"AMCP"
-EXPECTED_SHA1 = "ce97d9b43f0d3ca0d48b781983e8a16f6393378f"
-KNOWN_USA_SHA1 = "691e00d9a5dd80b04f80cc7559503e8b06848785"
+REGIONS = {
+    "usa": (b"AMCE", "691e00d9a5dd80b04f80cc7559503e8b06848785"),
+    "eur": (b"AMCP", "ce97d9b43f0d3ca0d48b781983e8a16f6393378f"),
+}
 
 def inspect(path):
     digest = hashlib.sha1()
@@ -20,14 +21,13 @@ def inspect(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path)
+    parser.add_argument("--region", choices=REGIONS, default="usa", help="Must match MKDS_REGION used to build the executable")
     args = parser.parse_args()
     code, digest = inspect(args.rom)
     print(f"Game code: {code.decode('ascii', errors='replace')}; SHA-1: {digest}")
-    if code == b"AMCE" and digest == KNOWN_USA_SHA1:
-        raise SystemExit("Recognized original US dump. The pinned native port requires Europe (AMCP); US compatibility is not yet implemented. No files were changed.")
-    if code != EXPECTED_CODE or digest != EXPECTED_SHA1:
-        raise SystemExit("Not the exact European dump supported by the pinned port. No files were changed.")
-    print("Supported European dump. Keep it outside Git.")
+    if (code, digest) != REGIONS[args.region]:
+        raise SystemExit(f"Dump does not match the selected {args.region} build. No files were changed.")
+    print(f"Exact {args.region} dump matches the selected build. This check does not prove gameplay compatibility. Keep it outside Git.")
 
 if __name__ == "__main__":
     main()

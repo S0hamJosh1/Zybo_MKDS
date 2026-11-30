@@ -20,10 +20,9 @@ milestone is ready for a complete game demo.
    blue-tinted bottom-screen gradient, centered inside black borders.
 7. Test controls using `zybo_diagnostics input /dev/input/eventN`. Add the GPIO
    UIO path only after checking its identity. Record the DS bitmask for each key.
-8. Validate the ROM region with `scripts/check_rom.py`. The current executable
-   will not load the supplied USA dump. Do not rename/edit its header to bypass
-   this requirement.
-9. After the ARM game build and ROM compatibility are resolved, run the software
+8. Validate the ROM region with `scripts/check_rom.py --region usa`. The prepared
+   build defaults to the supplied USA dump; use the same region for both commands.
+9. Run the software
    backend and collect frame-time logs. FPGA game rendering is a later checkpoint.
 
 Keep the full error log, the source revision, tool version, and hardware reports

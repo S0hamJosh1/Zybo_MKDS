@@ -19,8 +19,9 @@ board-validated FPGA port yet**.
 - Offline memory-layout, pixel conversion, screen-placement, and input tests.
 
 **Not yet verified:** Vivado project creation, IP validation, synthesis, FPGA
-resource fit, timing closure, booting, or actual gameplay. The full game
-cross-build is not yet verified. The game currently selects software rendering;
+resource fit, timing closure, or board booting. The US game cross-build and a
+3,600-frame native ARM run through menus into a race passed under QEMU user mode.
+The game currently selects software rendering;
 the live game-to-RasterIX renderer adapter is still to be implemented. Audio and
 complete Linux image packaging are pending. See [status](docs/STATUS.md).
 
@@ -78,28 +79,29 @@ Hardware synthesis and board tests are separate acceptance steps.
 
 ## Game data
 
-The pinned native port currently requires the **European (AMCP)** ROM:
+The prepared native port defaults to **USA (AMCE)**. It selects the US decomp
+source list and regional code paths, and retains a matching-region loader check:
 
 ```sh
-python scripts/check_rom.py /path/to/your/cartridge-dump.nds
+python scripts/check_rom.py /path/to/your/cartridge-dump.nds --region usa
 ```
 
-The supplied `Mario.adding` file was identified as the recognized **USA (AMCE)**
-dump. That is not evidence of corruption, but it does not satisfy this port's
-region requirement. The extension is irrelevant. US support is pending; changing
-the header or bypassing the check is not a verified region conversion.
+The supplied `Mario.adding` matches the known USA hash and has now been exercised
+through a race. Its extension is irrelevant; the file is not patched or renamed.
+European builds can select `-DMKDS_REGION=eur`, but were not runtime tested here.
+See [native ARM build and test steps](docs/NATIVE_BUILD.md).
 
 Keep ROMs, extracted assets, save files, generated builds, and personal paths out
 of Git. Decompiled source and original game assets are separate inputs.
 
 ## Next work
 
-1. Finish and verify the ARM32 Clang build (upstream uses Clang overlay sections).
+1. Extend native runtime coverage to repeated races, saves, audio, and controls.
 2. Validate the Vivado design on 2024.2 and adjust for Z7-10 resource/timing limits.
 3. Finish kernel/boot packaging and hardware diagnostics.
 4. Implement and verify the DS-to-RasterIX graphics adapter, including alpha,
    ordering, depth behavior, and display capture.
-5. Resolve US game-data compatibility or test with the supported European dump.
+5. Measure and debug the compiled game on the Zybo itself.
 
 See [hardware/software interface](docs/ARCHITECTURE.md) and
 [board bring-up](docs/BRINGUP.md).

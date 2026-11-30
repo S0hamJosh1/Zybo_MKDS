@@ -10,6 +10,13 @@
 - FrameSwapCdc passes simulation with different source/destination clock rates,
   delayed acknowledgements, and repeated swaps.
 - Hardware Tcl files are syntactically complete. This is not Vivado validation.
+- Native ARM32 headless US build links with Clang 14, Cortex-A9/NEON hard-float.
+- Live framebuffer frontend and diagnostics also cross-compile successfully;
+  actual framebuffer, input, and audio operation still need board testing.
+- Supplied USA dump runs for 3,600 frames from a fresh save under QEMU ARM user
+  mode: nickname confirmation, title/menu, class/character/kart/cup selection,
+  race intro, then driving. Both screens render with the software reference
+  rasterizer. This is not a Zybo performance or RasterIX rendering test.
 
 ## Implemented, awaiting build or hardware validation
 
@@ -22,8 +29,11 @@
 
 ## Remaining Phase 1 work
 
-- Clang ARM32 cross-build and runtime checks. GCC is not a supported substitute
-  for the upstream `#pragma clang section` overlay handling.
+- Broader runtime coverage, particularly repeated races and save reloads.
+  Clang is the selected upstream compiler; GCC is not a validated game build.
+  Inspection found the pinned portify implementation does not emit the overlay
+  section pragmas mentioned in its comments. Overlay reset behavior needs a
+  repeated-race runtime check; do not infer it from those comments.
 - Full Vivado validation, synthesis, implementation, utilization and timing.
 - Safe DMA-proxy integration and build recipes for the selected Linux version.
 - A game-to-RasterIX backend. Upstream's external color buffer is RGB565 and
@@ -35,7 +45,8 @@
   rendering or absence of stale DDR transactions.
 - Physical controller menu/touch mapping, audio, automated startup, saves.
 - Reproducible PetaLinux/Vitis packaging and a complete Phase 2 handoff.
-- US ROM support or access to the supported European data for gameplay tests.
+- Audit remaining ARM linker warnings: the game's 16-bit wchar ABI is bridged
+  by upstream port_* functions, but the mixed-ABI linker warnings remain visible.
 
 ## Supplied dump check
 
@@ -45,8 +56,11 @@ Read-only check of the supplied file:
 - Header game code: AMCE (USA).
 - SHA-1: `691e00d9a5dd80b04f80cc7559503e8b06848785`.
 - Matches the USA hash recorded by the decompilation project.
-- Pinned native port explicitly checks for AMCP and compiles `version_EUR`.
-- No gameplay test, patching, header editing, or asset upload has been performed.
+- Pinned upstream defaults to Europe; `scripts/prepare_port.py` creates an ignored
+  build copy with selectable US/EU source lists, defines, and matching code checks.
+- Fixed ARM32 host metadata handling (`_FILE_OFFSET_BITS=64` and checked fstat).
+  The original unchecked call caused a short ROM load and startup crash here.
+- Completed the runtime test above. No ROM editing or asset upload performed.
 
 ## Commit practice
 

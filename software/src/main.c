@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
         else { fprintf(stderr, "Unknown/missing option: %s\n", argv[i]); return 2; }
     }
     if (!rom) {
-        fprintf(stderr, "Usage: %s --rom EUROPE.nds [--fb /dev/fb0] [--input /dev/input/eventN] [--gpio /dev/uioN] [--save PATH] [--frames N]\n", argv[0]);
+        fprintf(stderr, "Usage: %s --rom GAME.nds [--fb /dev/fb0] [--input /dev/input/eventN] [--gpio /dev/uioN] [--save PATH] [--frames N]\n", argv[0]);
         return 2;
     }
     if (sizeof(void *) != 4) { fprintf(stderr, "ARM32/32-bit process required\n"); return 1; }

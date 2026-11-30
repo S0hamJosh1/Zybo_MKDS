@@ -1,0 +1,87 @@
+# Native ARM software build
+
+These instructions build a Linux ARM32 executable. QEMU user mode runs that
+executable for offline checks; it does not emulate the DS or the Zybo FPGA.
+The software rasterizer is the current reference backend. RasterIX integration
+is still pending.
+
+## Toolchain
+
+Tested on Ubuntu 22.04 under WSL with CMake, Python 3, GNU ARM hard-float
+binutils/sysroot, Clang 14, and QEMU user 6.2. Install the normal distro packages
+`build-essential cmake clang-14 gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf
+qemu-user python3 rsync`. Ensure `clang` resolves to Clang 14 or select it in the
+toolchain file. The optional `scripts/fetch_linux_test_tools.sh` extracts selected
+compiler/QEMU packages locally; it assumes the sysroot and system LLVM 14 runtime
+already exist. It is a development convenience, not a pinned SDK installer.
+
+Production board builds should use the SDK from the chosen PetaLinux image to
+match its libc. The development binary is not guaranteed to run on a different
+root filesystem without rebuilding.
+
+## Build on a Linux filesystem
+
+After fetching dependencies:
+
+```sh
+bash scripts/build_arm.sh -DMKDS_REGION=usa -DZYBO_HEADLESS=OFF
+```
+
+Output: `build/arm/mkds-upstream/mkds-zybo` and `build/arm/zybo_diagnostics`.
+`-DZYBO_HEADLESS=ON` instead builds `mkds-headless` with scripted input and PNG
+output. The live frontend uses `--rom PATH`; the headless frontend takes the ROM
+as its first positional argument.
+
+For a repository on a Windows/OneDrive drive, avoid building thousands of game
+objects through `/mnt/c`. Run from the repository in WSL:
+
+```sh
+# Only needed if using locally extracted tools:
+source scripts/local_linux_tools.sh
+bash scripts/build_in_linux_tmp.sh -DMKDS_REGION=usa -DZYBO_HEADLESS=ON
+# Later incremental rebuilds, reusing the recorded staging directory:
+bash scripts/resume_linux_build.sh -DMKDS_REGION=usa -DZYBO_HEADLESS=ON
+```
+
+This creates a persistent, isolated `/var/tmp/zybo-mkds-build.*` directory.
+`build/linux-stage-path.txt` records it. Executables are copied to ignored
+`artifacts/software/`. Compiler output is in `build/arm-us-build.log`.
+Do not switch toolchains in an existing CMake cache; start a fresh build instead.
+
+## Reproduce the US smoke run
+
+After the staged headless build:
+
+```sh
+bash scripts/test_rom_headless.sh /path/to/your/US-dump.nds 3600 usa \
+  --press 330:A:4 --press 650:A:4 --press 900:A:4 --press 1150:A:4 \
+  --press 1400:A:4 --press 1650:A:4 --press 1900:A:4 --press 2150:A:4 \
+  --press 2400:A:4 --press 2650:A:4 --press 3000:A:600
+```
+
+Each run gets a fresh output directory and save. The last directory is recorded
+in `build/last-headless-run.txt`. `MKDS_TEST_SAVE=/absolute/path/test.sav` can reuse
+a save deliberately; initial menu timing will then differ. Dumps are taken every
+100 frames. A 180-second timeout catches hangs; slower hosts may need a longer
+limit. Inspect the images and log rather than accepting exit status alone.
+
+Verified fresh-save run: race intro at frame 3100, driving at frame 3500, normal
+exit after frame 3600. A separate existing-save run completed 3000 frames and
+rendered the race course, kart, HUD, and bottom-screen map. No complete lap,
+second race, audio output, or physical-controller test is claimed.
+
+## Compatibility changes
+
+- Select `decomp/config/usa` and `version_USA` for both game and platform sources.
+  This selects US title/logo assets and other existing regional conditionals.
+- Accept AMCE only in the US build; keep AMCP for an explicitly selected EU build.
+  The checker also requires the known region hash. Nothing edits the ROM header.
+- Add empty statements after four end-of-block labels for Clang 14's C11 parser.
+- Use 64-bit host file metadata on ARM32 and check fstat errors before allocating
+  or reading. The unchecked upstream call loaded an incorrect short size here.
+
+All patches are applied to an ignored prepared copy, with exact-match guards to
+detect upstream drift. ROMs, extracted assets, saves, and screenshots stay local.
+The linker still warns about 16-bit game wchar_t versus the Linux 32-bit ABI;
+upstream redirects the game's wide-character functions to explicit 16-bit
+implementations. Wider runtime coverage is still needed.
