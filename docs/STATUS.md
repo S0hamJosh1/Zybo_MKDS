@@ -18,6 +18,10 @@
   and rejects conflicts in offline tests. Actual image/SDK builds await the XSA.
 - Game-object symbol audit finds only explicit 16-bit wide-string bridges, with
   no direct Linux wide-character imports; mixed-ABI warnings remain visible.
+- ARM32/QEMU pixel, input/drop/disconnect and atomic-save regressions pass via
+  `scripts/test_platform_arm.sh`. Production DMA exports have no `zybo_test_*`
+  symbols. Packaging tests reject model builds, test hooks, stale inputs and
+  corrupted executable hashes.
 
 - Shared configuration generates identical Tcl, CMake, and device-tree outputs.
 - Memory-layout tests reject overlapping regions and out-of-range buffers.
