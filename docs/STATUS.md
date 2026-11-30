@@ -2,6 +2,18 @@
 
 ## Verified offline
 
+- Strict finish/re-entry regression: **18,001 snapshots**, 15,504 geometry,
+  2,497 clears, 11,924 driving, 93 toon/highlight and 90 fog-enabled, zero fallback.
+  Normal checkpoint progression finishes three Figure-8 laps at 169267 ms,
+  reaches results, and advances into Yoshi Falls driving.
+- Strict item regression: **10,001 snapshots**, 7,509 geometry, 2,492 clears,
+  5,963 driving, 451 toon/highlight and 180 fog-enabled, zero fallback. Explicit
+  grants exercise Bullet Bill, Blooper, Boo, triple red shells, Star and Lightning;
+  player Star/Bullet/shrink states are asserted. Opponent Blooper ink on the
+  followed view was visually inspected. Across these two tests, all 17 standard
+  item kinds were logged as used by some kart; that does not prove every item's
+  collision result or visible appearance. No forced finish/lap overrides were set.
+
 - A sampled 15,000-frame CPU-driver run completed three Figure-8 laps through
   the actual checkpoint and goal logic (169267 ms) and reached results. It
   rendered 836 snapshots with zero fallback and logged 13 naturally used item

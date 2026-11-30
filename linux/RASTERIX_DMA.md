@@ -44,7 +44,7 @@ timeouts, coherency, interrupts, and the Linux 6.6 branch still need board tests
 Build the game and standalone synthetic renderer test with:
 
 ```sh
-bash scripts/resume_linux_build.sh -DZYBO_HEADLESS=OFF -DMKDS_REGION=usa \
+bash scripts/resume_linux_build.sh -DZYBO_HEADLESS=OFF -DZYBO_GAME_TESTS=OFF -DMKDS_REGION=usa \
   -DZYBO_ENABLE_RASTERIX=ON -DZYBO_RASTERIX_MODEL=OFF
 ```
 

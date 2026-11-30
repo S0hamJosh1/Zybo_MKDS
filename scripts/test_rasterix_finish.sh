@@ -10,7 +10,7 @@ grep -qx 'ZYBO_GAME_TESTS:BOOL=ON' "$stage/build/arm/CMakeCache.txt" || {
 export MKDS_TEST_AI=1 MKDS_RASTERIX=1 MKDS_RIX_STRICT=1 MKDS_RIX_TRACE=1 MKDS_EVERY=1
 export MKDS_TEST_TIMEOUT=${MKDS_TEST_TIMEOUT:-3600}
 export MKDS_TEST_MARKER=build/last-finish-run.txt
-unset MKDS_TEST_SAVE MKDS_TEST_ITEMS
+unset MKDS_TEST_SAVE MKDS_TEST_ITEMS MKDS_FINISH_AT MKDS_FINISH_EVERY MKDS_FINISH_WIN
 bash scripts/test_rom_headless.sh "$1" 18000 usa \
     --press 330:A:4 --press 650:A:4 --press 900:A:4 --press 1150:A:4 \
     --press 1400:A:4 --press 1650:A:4 --press 1900:A:4 --press 2150:A:4 \

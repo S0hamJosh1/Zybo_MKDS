@@ -27,10 +27,12 @@ printf '\nframes=%s region=%s\n' "$frames" "$region" >> "$out/input-arguments.tx
 printf 'MKDS_RASTERIX=%s\n' "${MKDS_RASTERIX:-0}" >> "$out/input-arguments.txt"
 printf 'MKDS_EVERY=%s MKDS_RIX_STRICT=%s\n' "${MKDS_EVERY:-0}" "${MKDS_RIX_STRICT:-0}" >> "$out/input-arguments.txt"
 printf 'MKDS_TEST_AI=%s MKDS_TEST_ITEMS=%s\n' "${MKDS_TEST_AI:-0}" "${MKDS_TEST_ITEMS:-0}" >> "$out/input-arguments.txt"
-sha256sum "$stage/build/arm/mkds-upstream/mkds-headless" > "$out/executable.sha256"
+printf 'MKDS_FINISH_AT=%s MKDS_FINISH_EVERY=%s MKDS_FINISH_WIN=%s\n' "${MKDS_FINISH_AT:-0}" "${MKDS_FINISH_EVERY:-0}" "${MKDS_FINISH_WIN:-0}" >> "$out/input-arguments.txt"
+cp "$stage/build/arm/mkds-upstream/mkds-headless" "$out/mkds-headless"
+sha256sum "$out/mkds-headless" > "$out/executable.sha256"
 ulimit -c 0
 timeout "${MKDS_TEST_TIMEOUT:-180}" qemu-arm -cpu cortex-a9 -L /usr/arm-linux-gnueabihf \
-    "$stage/build/arm/mkds-upstream/mkds-headless" "$rom" \
+    "$out/mkds-headless" "$rom" \
     --frames "$frames" --dump-every 100 --out "$out" --save "${MKDS_TEST_SAVE:-$out/test.sav}" "$@" \
     > "$out/run.log" 2>&1 || {
         result=$?; tail -50 "$out/run.log"; exit "$result";

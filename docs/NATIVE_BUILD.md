@@ -24,7 +24,7 @@ root filesystem without rebuilding.
 After fetching dependencies:
 
 ```sh
-bash scripts/build_arm.sh -DMKDS_REGION=usa -DZYBO_HEADLESS=OFF
+bash scripts/build_arm.sh -DMKDS_REGION=usa -DZYBO_HEADLESS=OFF -DZYBO_GAME_TESTS=OFF
 ```
 
 Output: `build/arm/mkds-upstream/mkds-zybo` and `build/arm/zybo_diagnostics`.

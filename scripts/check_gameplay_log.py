@@ -20,6 +20,8 @@ def check(log, frames, finish=False, second_course=False, fixtures=False):
     if second_course:
         starts = re.findall(r'PROBE ai-start run=\d+ course=(\d+)', log)
         assert len(set(starts)) >= 2, 'No driving on a second course after results'
+        second = next(int(s) for s in starts if s != starts[0])
+        assert any(p[1] == second and p[2] >= 600 and p[3] >= 1 for p in progress), 'Second race did not advance'
     items = sorted(set(map(int, re.findall(r'PROBE item-use .* kind=(\d+)', log))))
     assert items, 'No item-use events'
     if fixtures:
