@@ -26,6 +26,12 @@ string(TOUPPER "${MKDS_REGION}" MKDS_REGION_UPPER)''')
     return text.replace("version_EUR", "version_${MKDS_REGION_UPPER}")
 
 def patch_rom_loader(text):
+    start = text.index('bool hapi_save_write(const void *data, uint32_t size) {')
+    end = text.index('\n}', start) + 2
+    text = text[:start] + '''bool hapi_save_write(const void *data, uint32_t size) {
+    extern bool zybo_save_atomic(const char *, const void *, uint32_t);
+    return zybo_save_atomic(s_save_path, data, size);
+}''' + text[end:]
     text = replace_once(text, '    fstat(fd, &st);', '''    if (fstat(fd, &st) != 0 || st.st_size < 0x4000 ||
         (uint64_t) st.st_size > UINT32_MAX) {
         port_log("rom: cannot stat %s or unsupported file size", path);
@@ -64,6 +70,22 @@ def patch_headless_renderer(text):
 #define soft3d_render zybo_render_3d
 #endif''')
 
+
+def patch_race_probe(text):
+    return replace_once(text, '    UpdateKarts();', '''#ifdef ZYBO_GAME_TESTS
+    extern void zybo_test_race_tick(void);
+    zybo_test_race_tick();
+#endif
+    UpdateKarts();''')
+
+
+def patch_item_probe(text):
+    return replace_once(text, '    startFunc = gItemInUseStartTable[useKind];', '''#ifdef ZYBO_GAME_TESTS
+    extern void zybo_test_item_use(unsigned kart, int kind);
+    zybo_test_item_use(itemInUse->mKartIndex, itemInfoIndex);
+#endif
+    startFunc = gItemInUseStartTable[useKind];''')
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "build/prepared/mkds-android")
@@ -78,6 +100,8 @@ def main():
         "port/platform/hostside/hostapi_impl.c": patch_rom_loader((source / "port/platform/hostside/hostapi_impl.c").read_text()),
         "decomp/src/Main/Kart/kart_participant_record.c": patch_c11_labels((source / "decomp/src/Main/Kart/kart_participant_record.c").read_text()),
         "port/host/render.c": patch_headless_renderer((source / "port/host/render.c").read_text()),
+        "decomp/src/Main/Race/race.c": patch_race_probe((source / "decomp/src/Main/Race/race.c").read_text()),
+        "decomp/src/Main/Item/item_in_use.c": patch_item_probe((source / "decomp/src/Main/Item/item_in_use.c").read_text()),
     }
     for name in ("port", "decomp", "tools"):
         shutil.copytree(source / name, destination / name, dirs_exist_ok=True,

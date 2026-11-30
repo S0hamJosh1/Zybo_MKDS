@@ -19,5 +19,6 @@ if test "$variant" != reference; then
     files+=(zybo_rix_smoke)
 fi
 grep -E '^(ZYBO_|MKDS_REGION:)' "$build/CMakeCache.txt" > "$destination/build-options.txt"
+python3 "$(dirname "$0")/source_fingerprint.py" > "$destination/source.sha256"
 (cd "$destination" && sha256sum "${files[@]}" > SHA256SUMS)
 echo "Exported $variant binaries to $destination"

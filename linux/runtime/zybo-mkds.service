@@ -1,0 +1,22 @@
+[Unit]
+Description=Mario Kart DS on Zybo
+After=local-fs.target systemd-modules-load.service
+RequiresMountsFor=/mnt/sd /var/lib/zybo-mkds
+ConditionPathExists=/dev/zybo_rix_tx
+ConditionPathExists=/dev/fb0
+
+[Service]
+Type=simple
+ExecStart=/opt/zybo-mkds/start-mkds
+StateDirectory=zybo-mkds
+UMask=0077
+KillSignal=SIGTERM
+# Let the parent flush the save and close/reap its audio subprocess.
+KillMode=mixed
+TimeoutStopSec=15
+Restart=no
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

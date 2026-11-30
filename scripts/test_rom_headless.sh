@@ -26,6 +26,7 @@ printf '%q ' "$@" > "$out/input-arguments.txt"
 printf '\nframes=%s region=%s\n' "$frames" "$region" >> "$out/input-arguments.txt"
 printf 'MKDS_RASTERIX=%s\n' "${MKDS_RASTERIX:-0}" >> "$out/input-arguments.txt"
 printf 'MKDS_EVERY=%s MKDS_RIX_STRICT=%s\n' "${MKDS_EVERY:-0}" "${MKDS_RIX_STRICT:-0}" >> "$out/input-arguments.txt"
+printf 'MKDS_TEST_AI=%s MKDS_TEST_ITEMS=%s\n' "${MKDS_TEST_AI:-0}" "${MKDS_TEST_ITEMS:-0}" >> "$out/input-arguments.txt"
 sha256sum "$stage/build/arm/mkds-upstream/mkds-headless" > "$out/executable.sha256"
 ulimit -c 0
 timeout "${MKDS_TEST_TIMEOUT:-180}" qemu-arm -cpu cortex-a9 -L /usr/arm-linux-gnueabihf \

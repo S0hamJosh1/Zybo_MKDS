@@ -1,0 +1,30 @@
+#!/bin/sh
+# Board launcher. Configuration is a root-owned shell file, never ROM data.
+set -eu
+config=${MKDS_CONFIG:-/etc/default/zybo-mkds}
+test ! -f "$config" || . "$config"
+: "${ROM:=/mnt/sd/mario-us.nds}"
+: "${SAVE:=/var/lib/zybo-mkds/mkds.sav}"
+: "${FRAMEBUFFER:=/dev/fb0}"
+: "${INPUT:=}"
+: "${GPIO:=}"
+: "${AUDIO:=}"
+: "${APP:=/opt/zybo-mkds/mkds-zybo}"
+test -r "$ROM" || { echo "ROM missing: $ROM" >&2; exit 1; }
+rom_hash=$(sha1sum "$ROM")
+case "$rom_hash" in
+    691e00d9a5dd80b04f80cc7559503e8b06848785\ *) ;;
+    *) echo 'Expected the verified USA cartridge dump.' >&2; exit 1;;
+esac
+test -c /dev/zybo_rix_tx && test -c /dev/zybo_rix_rx || {
+    echo 'Load zybo_rix_dma and pass zybo_rix_smoke before starting the game.' >&2; exit 1;
+}
+test -n "$INPUT$GPIO" || { echo 'Set INPUT or GPIO in the configuration first.' >&2; exit 1; }
+mkdir -p "$(dirname "$SAVE")"
+set -- "$APP" --rom "$ROM" --save "$SAVE" --fb "$FRAMEBUFFER"
+test -z "$INPUT" || set -- "$@" --input "$INPUT"
+test -z "$GPIO" || set -- "$@" --gpio "$GPIO"
+test -z "$AUDIO" || set -- "$@" --audio "$AUDIO"
+export MKDS_RASTERIX=1 MKDS_RIX_STRICT=1
+unset MKDS_TEST_AI MKDS_TEST_ITEMS MKDS_RIX_CAPTURE
+exec "$@"

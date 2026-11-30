@@ -6,7 +6,7 @@ case "$stage" in /var/tmp/zybo-mkds-build.*) ;; *) echo 'Unexpected staging path
 test -d "$stage"
 cd "$root"
 source scripts/local_linux_tools.sh
-rsync -a software scripts tests linux "$stage/"
+rsync -a software scripts tests linux config dependencies.lock.json "$stage/"
 cd "$stage"
 python3 scripts/prepare_port.py
 python3 scripts/prepare_rasterix.py

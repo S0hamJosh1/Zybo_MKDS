@@ -69,8 +69,31 @@ limit. Inspect the images and log rather than accepting exit status alone.
 
 Verified fresh-save run: race intro at frame 3100, driving at frame 3500, normal
 exit after frame 3600. A separate existing-save run completed 3000 frames and
-rendered the race course, kart, HUD, and bottom-screen map. No complete lap,
-second race, audio output, or physical-controller test is claimed.
+rendered the race course, kart, HUD, and bottom-screen map. Later tests add race
+quit/re-entry, save reload, and CPU-driven lap completion; see STATUS.md for scope.
+
+## Complete-race and rare-item regressions
+
+Build headless with `-DZYBO_GAME_TESTS=ON`, `-DZYBO_ENABLE_RASTERIX=ON` and
+`-DZYBO_RASTERIX_MODEL=ON`, then run:
+
+```sh
+bash scripts/test_rasterix_finish.sh /path/to/US.nds
+bash scripts/test_rasterix_items.sh /path/to/US.nds
+```
+
+The first uses the game's CPU steering for the selected kart. Checkpoints, lap
+counts, finish detection and results remain game-controlled. The second adds
+explicitly logged rare-item grants; the AI still uses the normal item logic.
+Opponent Blooper/Lightning grants target effects on the followed player. These
+are integration fixtures, not evidence that every item was randomly obtained.
+Both require strict RasterIX rendering on every frame. Their validators reject
+missing lap/finish/item events, incomplete render coverage and fallback.
+
+`ZYBO_GAME_TESTS` defaults OFF and is rejected in a live frontend build. Explicitly
+set `-DZYBO_GAME_TESTS=OFF` when switching an existing cache to the board build.
+The optional hooks require `MKDS_TEST_AI=1` at runtime; rare grants additionally
+require `MKDS_TEST_ITEMS=1`. Keep the private logs/screenshots/saves out of Git.
 
 ## Compatibility changes
 
@@ -84,6 +107,9 @@ second race, audio output, or physical-controller test is claimed.
 
 All patches are applied to an ignored prepared copy, with exact-match guards to
 detect upstream drift. ROMs, extracted assets, saves, and screenshots stay local.
-The linker still warns about 16-bit game wchar_t versus the Linux 32-bit ABI;
-upstream redirects the game's wide-character functions to explicit 16-bit
-implementations. Wider runtime coverage is still needed.
+The linker still warns about 16-bit game wchar_t versus the Linux 32-bit ABI.
+`python3 scripts/audit_wchar.py BUILD/mkds-upstream/libgame.a` verifies no direct
+host wide-character imports from game objects; the explicit `port_*` bridges
+remain in use. This call audit does not prove every structure layout. Keep the
+warnings visible. Save writes now check all writes, synchronize file contents,
+rename a unique temporary file, and synchronize the parent directory.

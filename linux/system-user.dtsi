@@ -27,3 +27,8 @@
         dma-names = "tx", "rx";
     };
 };
+&axi_gpio_0 {
+    compatible = "generic-uio";
+    linux,uio-name = "zybo-controls";
+    status = "okay";
+};

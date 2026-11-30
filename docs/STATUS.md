@@ -2,6 +2,23 @@
 
 ## Verified offline
 
+- A sampled 15,000-frame CPU-driver run completed three Figure-8 laps through
+  the actual checkpoint and goal logic (169267 ms) and reached results. It
+  rendered 836 snapshots with zero fallback and logged 13 naturally used item
+  kinds across all karts. This sampled run is not every-frame coverage.
+- A sampled 12,000-frame fixture run used Bullet Bill, Blooper, Boo, triple red
+  shells, Star and Lightning through normal AI item use. Its 806 renders had
+  zero fallback; Bullet Bill, Boo invisibility and Star imagery were inspected.
+  Opponent effects on the player and full-frame coverage are separate regressions.
+- Audio transport tests cover sample counts, stereo byte ordering, spawning the
+  playback process, bounded backpressure and broken pipes. A private headless WAV
+  contains 9,628,707 stereo 48 kHz frames with nonzero audio; physical sound output
+  is untested. Save-transaction and synthetic evdev/drop/disconnect tests pass.
+- PetaLinux installation helper preserves existing project files, is idempotent,
+  and rejects conflicts in offline tests. Actual image/SDK builds await the XSA.
+- Game-object symbol audit finds only explicit 16-bit wide-string bridges, with
+  no direct Linux wide-character imports; mixed-ABI warnings remain visible.
+
 - Shared configuration generates identical Tcl, CMake, and device-tree outputs.
 - Memory-layout tests reject overlapping regions and out-of-range buffers.
 - Platform code compiles on Linux with `-Wall -Wextra -Werror`.

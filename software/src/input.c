@@ -27,6 +27,22 @@ static uint16_t key_mask(unsigned code) {
     default: return 0;
     }
 }
+static void recover_keys(ZyboInput *in) {
+    // Linux event-codes: after SYN_DROPPED ignore through SYN_REPORT, then query
+    // current state instead of treating stale queued events as fresh presses.
+    unsigned char down[(KEY_MAX + 8) / 8] = {0};
+    in->keys = 0; in->touching = false;
+    if (ioctl(in->event_fd, EVIOCGKEY(sizeof(down)), down) >= 0) {
+        for (unsigned code = 0; code <= KEY_MAX; ++code)
+            if (down[code / 8] & (1u << (code % 8))) in->keys |= key_mask(code);
+        in->touching = (down[KEY_SPACE / 8] & (1u << (KEY_SPACE % 8))) != 0;
+    }
+    struct input_absinfo hat;
+    if (ioctl(in->event_fd, EVIOCGABS(ABS_HAT0X), &hat) >= 0)
+        in->keys |= hat.value < 0 ? 32u : hat.value > 0 ? 16u : 0u;
+    if (ioctl(in->event_fd, EVIOCGABS(ABS_HAT0Y), &hat) >= 0)
+        in->keys |= hat.value < 0 ? 64u : hat.value > 0 ? 128u : 0u;
+}
 uint16_t zybo_gpio_buttons(uint32_t raw) {
     static const uint16_t map[12] = {64,128,32,16,1,2,512,256,8,4,1024,2048};
     uint32_t pressed = (raw ^ 0xffu) & 0xfffu;
@@ -61,6 +77,10 @@ uint16_t zybo_input_poll(ZyboInput *in, uint64_t now) {
         struct input_event ev;
         ssize_t n;
         while ((n = read(in->event_fd, &ev, sizeof(ev))) == sizeof(ev)) {
+            if (in->sync_lost) {
+                if (ev.type == EV_SYN && ev.code == SYN_REPORT) { recover_keys(in); in->sync_lost = false; }
+                continue;
+            }
             if (ev.type == EV_KEY) {
                 uint16_t mask = key_mask(ev.code);
                 if (ev.value) in->keys |= mask; else in->keys &= (uint16_t)~mask;
@@ -78,10 +98,10 @@ uint16_t zybo_input_poll(ZyboInput *in, uint64_t now) {
             } else if (ev.type == EV_ABS && ev.code == ABS_HAT0Y) {
                 in->keys = (uint16_t)((in->keys & ~192u) | (ev.value < 0 ? 64u : ev.value > 0 ? 128u : 0u));
             } else if (ev.type == EV_SYN && ev.code == SYN_DROPPED) {
-                in->keys = 0; in->touching = false;
+                in->keys = 0; in->touching = false; in->sync_lost = true;
             }
         }
-        if (n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
+        if (n >= 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)) {
             close(in->event_fd); in->event_fd = -1; in->keys = 0; in->touching = false;
         }
     }
