@@ -1,0 +1,36 @@
+import copy
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("generator", ROOT / "scripts/generate_config.py")
+generator = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(generator)
+
+class MemoryLayoutTests(unittest.TestCase):
+    def setUp(self):
+        self.config = json.loads((ROOT / "config/zybo_z7_10.json").read_text())
+
+    def test_generated_files_are_current(self):
+        for name, text in generator.generate(self.config).items():
+            self.assertEqual((ROOT / name).read_text(), text, name)
+
+    def test_rejects_overlapping_render_and_scanout_buffers(self):
+        self.config["memory"]["scanout"] = self.config["memory"]["color0"]
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            generator.generate(self.config)
+
+    def test_rejects_buffer_outside_reserved_ddr(self):
+        self.config["memory"]["scanout"] = "0x02000000"
+        with self.assertRaisesRegex(ValueError, "out-of-bounds"):
+            generator.generate(self.config)
+
+    def test_rejects_texture_overlap(self):
+        self.config["memory"]["texture_bytes"] = "0x01800000"
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            generator.generate(self.config)
+
+if __name__ == "__main__":
+    unittest.main()

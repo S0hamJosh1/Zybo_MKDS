@@ -1,0 +1,115 @@
+# Mario Kart DS on Zybo Z7-10
+
+Native ARM32 Mario Kart DS software and a RasterIX-based FPGA graphics system.
+Target board: **Digilent Zybo Z7-10, XC7Z010-1CLG400**.
+Target hardware tools: **Vivado 2024.2**, with matching Vitis/PetaLinux planned.
+
+## Current milestone
+
+Phase 1 is **in progress**. This repository contains the initial reproducible
+hardware design and software-reference platform. It is **not a playable,
+board-validated FPGA port yet**.
+
+- Pinned upstream dependencies and download/check scripts.
+- Tcl-created Vivado project and block design for the Z7-10.
+- RasterIX external-framebuffer configuration, AXI DMA, shared DDR layout,
+  RGB565 HDMI/DVI output, and controller GPIO.
+- A tested frame-swap clock-domain handshake.
+- Linux framebuffer/controller integration and a native game entry point.
+- Offline memory-layout, pixel conversion, screen-placement, and input tests.
+
+**Not yet verified:** Vivado project creation, IP validation, synthesis, FPGA
+resource fit, timing closure, booting, or actual gameplay. The full game
+cross-build is not yet verified. The game currently selects software rendering;
+the live game-to-RasterIX renderer adapter is still to be implemented. Audio and
+complete Linux image packaging are pending. See [status](docs/STATUS.md).
+
+## Get the dependencies
+
+Requires Git and Python 3.10 or newer:
+
+```sh
+python scripts/fetch_dependencies.py
+python scripts/generate_config.py
+python scripts/prepare_hardware.py
+```
+
+Dependencies live in ignored `third_party/` checkouts. Their exact revisions are
+recorded in `dependencies.lock.json`. The downloader refuses to overwrite dirty
+dependency checkouts. Do not edit the generated configuration files by hand.
+
+## Open the hardware in Vivado
+
+Start **Vivado 2024.2**, with no project open. In its **Tcl Console**, run:
+
+```tcl
+source {C:/path/to/Zybo_MKDS/hardware/create_project.tcl}
+```
+
+Replace the path with the location of this checkout. Braces preserve spaces.
+The script creates `build/vivado/mario_zybo.xpr`, adds the sources and pin
+constraints, creates/connects the block design, and generates its HDL wrapper.
+You do **not** add every file manually through Add Sources.
+
+This is a source-level design that still needs its first Vivado validation.
+If Vivado reports an error, preserve the complete Tcl Console output. Do not
+silence IP/constraint errors to continue. Once project creation works, run:
+
+```tcl
+source {C:/path/to/Zybo_MKDS/hardware/build.tcl}
+```
+
+That script runs synthesis/implementation, writes reports, and exports the
+bitstream and XSA only after the checked setup/hold timing paths pass. Review
+the complete timing, DRC, and CDC reports before programming the board.
+No prebuilt bitstream or XSA is included because Vivado is not installed in the
+current implementation environment.
+
+## Offline checks
+
+On Linux, with GCC, CMake, Python, Tcl, and optionally Icarus Verilog:
+
+```sh
+bash scripts/check_offline.sh
+```
+
+The Tcl check verifies syntax completeness only, not Vivado IP semantics.
+Hardware synthesis and board tests are separate acceptance steps.
+
+## Game data
+
+The pinned native port currently requires the **European (AMCP)** ROM:
+
+```sh
+python scripts/check_rom.py /path/to/your/cartridge-dump.nds
+```
+
+The supplied `Mario.adding` file was identified as the recognized **USA (AMCE)**
+dump. That is not evidence of corruption, but it does not satisfy this port's
+region requirement. The extension is irrelevant. US support is pending; changing
+the header or bypassing the check is not a verified region conversion.
+
+Keep ROMs, extracted assets, save files, generated builds, and personal paths out
+of Git. Decompiled source and original game assets are separate inputs.
+
+## Next work
+
+1. Finish and verify the ARM32 Clang build (upstream uses Clang overlay sections).
+2. Validate the Vivado design on 2024.2 and adjust for Z7-10 resource/timing limits.
+3. Finish kernel/boot packaging and hardware diagnostics.
+4. Implement and verify the DS-to-RasterIX graphics adapter, including alpha,
+   ordering, depth behavior, and display capture.
+5. Resolve US game-data compatibility or test with the supported European dump.
+
+See [hardware/software interface](docs/ARCHITECTURE.md) and
+[board bring-up](docs/BRINGUP.md).
+
+## Upstream projects
+
+- [RasterIX](https://github.com/ToNi3141/RasterIX), GPL-3.0-or-later.
+- [mkds-android](https://github.com/RonyxDumb/mkds-android), native game/platform starting point.
+- [Digilent board definitions](https://github.com/Digilent/vivado-boards) and
+  [pin constraints](https://github.com/Digilent/digilent-xdc).
+
+This repository retains upstream copyright notices in derived files. The full
+third-party checkouts and their notices remain available via the pinned sources.

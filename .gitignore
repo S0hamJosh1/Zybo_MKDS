@@ -1,0 +1,16 @@
+/third_party/
+/build/
+/artifacts/
+/local/
+*.nds
+*.adding
+*.srl
+*.bin
+*.sav
+*.dsv
+*.xpr
+*.jou
+*.log
+.Xil/
+__pycache__/
+*.pyc

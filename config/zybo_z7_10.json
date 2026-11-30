@@ -1,0 +1,16 @@
+{
+  "board": "zybo-z7-10",
+  "part": "xc7z010clg400-1",
+  "vivado": "2024.2",
+  "logic_mhz": 100,
+  "video": {"width": 640, "height": 480, "pixel_mhz": 25.2, "serial_mhz": 126.0, "format": "r5g6b5"},
+  "memory": {
+    "base": "0x0e000000", "size": "0x02000000",
+    "texture_bytes": "0x01000000",
+    "color0": "0x01000000", "color1": "0x01200000", "color2": "0x01400000",
+    "depth": "0x01600000", "stencil": "0x01800000",
+    "scanout": "0x01e00000"
+  },
+  "registers": {"dma": "0x40400000", "gpio": "0x41200000"},
+  "rasterix": {"texture_units": 1, "texture_size": 256, "texture_cache_bytes": 8192, "texture_page_bytes": 2048, "fixed_precision": 18, "mipmapping": false, "filtering": false, "fog": true, "stencil": true}
+}

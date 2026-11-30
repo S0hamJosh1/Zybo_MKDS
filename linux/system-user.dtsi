@@ -1,0 +1,29 @@
+// Generated; include extra board nodes separately.
+/include/ "system-conf.dtsi"
+/ {
+    reserved-memory {
+        #address-cells = <1>;
+        #size-cells = <1>;
+        ranges;
+        rix_memory: graphics@e000000 {
+            no-map;
+            reg = <0xe000000 0x2000000>;
+        };
+    };
+    chosen {
+        framebuffer@fe00000 {
+            compatible = "simple-framebuffer";
+            reg = <0xfe00000 0x96000>;
+            width = <640>;
+            height = <480>;
+            stride = <1280>;
+            format = "r5g6b5";
+            status = "okay";
+        };
+    };
+    dma_proxy {
+        compatible = "xlnx,dma_proxy";
+        dmas = <&axi_dma_0 0>, <&axi_dma_0 1>;
+        dma-names = "dma_proxy_tx", "dma_proxy_rx";
+    };
+};

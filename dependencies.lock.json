@@ -1,0 +1,28 @@
+{
+  "dependencies": [
+    {
+      "path": "third_party/RasterIX",
+      "url": "https://github.com/ToNi3141/RasterIX.git",
+      "commit": "3e2ee5aa5214b829c2a824250c445ce799ac8dc0",
+      "submodules": true
+    },
+    {
+      "path": "third_party/mkds-android",
+      "url": "https://github.com/RonyxDumb/mkds-android.git",
+      "commit": "c93cbbd1985383d919776f33be468957987f7109",
+      "submodules": false
+    },
+    {
+      "path": "third_party/vivado-boards",
+      "url": "https://github.com/Digilent/vivado-boards.git",
+      "commit": "d8d43ed9f3f7e367ee3de82782ed601d88305677",
+      "submodules": false
+    },
+    {
+      "path": "third_party/digilent-xdc",
+      "url": "https://github.com/Digilent/digilent-xdc.git",
+      "commit": "c8644a9fe31cc803789643124545d56b3bef4600",
+      "submodules": false
+    }
+  ]
+}
