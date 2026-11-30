@@ -70,9 +70,9 @@ def generate(config):
         }};
     }};
     dma_proxy {{
-        compatible = "xlnx,dma_proxy";
+        compatible = "zybo,rasterix-dma";
         dmas = <&axi_dma_0 0>, <&axi_dma_0 1>;
-        dma-names = "dma_proxy_tx", "dma_proxy_rx";
+        dma-names = "tx", "rx";
     }};
 }};
 '''

@@ -2,8 +2,8 @@
 
 These instructions build a Linux ARM32 executable. QEMU user mode runs that
 executable for offline checks; it does not emulate the DS or the Zybo FPGA.
-The software rasterizer is the current reference backend. RasterIX integration
-is still pending.
+The software rasterizer remains the reference backend. An optional offscreen
+RasterIX backend is available; see [its scope and tests](RASTERIX.md).
 
 ## Toolchain
 
@@ -45,7 +45,9 @@ bash scripts/resume_linux_build.sh -DMKDS_REGION=usa -DZYBO_HEADLESS=ON
 
 This creates a persistent, isolated `/var/tmp/zybo-mkds-build.*` directory.
 `build/linux-stage-path.txt` records it. Executables are copied to ignored
-`artifacts/software/`. Compiler output is in `build/arm-us-build.log`.
+`artifacts/software/<reference|rasterix-model|rasterix-dma>/<mkds-headless|mkds-zybo>/`.
+Each export includes its build options and executable SHA-256 hashes.
+Compiler output is in `build/arm-us-build.log`.
 Do not switch toolchains in an existing CMake cache; start a fresh build instead.
 
 ## Reproduce the US smoke run

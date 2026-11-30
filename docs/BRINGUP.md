@@ -13,8 +13,9 @@ milestone is ready for a complete game demo.
    Cortex-A9 Hello World application and confirm UART at 115200 baud. A small
    GPIO application can read AXI GPIO at 0x41200000.
 5. Build the Linux image from the same XSA with PetaLinux 2024.2 on its supported
-   Linux host. Merge the project device-tree settings, add the DMA-proxy module,
-   and configure simple-framebuffer and UIO. Exact recipes are pending.
+   Linux host. Merge the project device-tree settings, add the project
+   `zybo-rix-dma` recipe (see `linux/RASTERIX_DMA.md`), and configure
+   simple-framebuffer and UIO. The complete image build remains unverified.
 6. Program/boot using serial logging. Run `zybo_diagnostics framebuffer /dev/fb0`
    before trying the game. Expected: a red/green top-screen gradient and a
    blue-tinted bottom-screen gradient, centered inside black borders.

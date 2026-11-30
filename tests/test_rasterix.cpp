@@ -23,6 +23,7 @@ static void triangle(FrameSnapshot &f, int z, unsigned r, unsigned g, unsigned b
     }
 }
 int main() {
+    std::printf("Testing %s\n",zybo_rix_mode());
     char why[160]; auto *ctx=zybo_rix_create(why,sizeof(why));
     if (!ctx) { std::fprintf(stderr,"%s\n",why); return 1; }
     auto f=std::make_unique<FrameSnapshot>(); std::vector<uint32_t> out(256*192), ref(out.size());
@@ -57,6 +58,11 @@ int main() {
     for(unsigned i=0;i<3;i++) f->frame3d.vertices[i].s=14*16;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[40*256+50]>>24==31);
+    // S repeats while T clamps: beyond the last row must not wrap to row zero.
+    for(unsigned x=0;x<4;++x) { f->vram[(56+x)*2]=0xff; f->vram[(56+x)*2+1]=0x83; }
+    for(unsigned i=0;i<3;i++) f->frame3d.vertices[i].t=16*16;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(((out[40*256+50]>>8)&255)>240);
     p.viewport[0]=128; p.viewport[2]=255;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[40*256+50]>>24==0 && out[40*256+155]>>24==31);

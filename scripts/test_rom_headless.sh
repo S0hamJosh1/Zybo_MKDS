@@ -15,11 +15,17 @@ stage=$(cat build/linux-stage-path.txt)
 case "$stage" in /var/tmp/zybo-mkds-build.*) ;; *) echo 'Unexpected staging path'; exit 1;; esac
 grep -qx 'ZYBO_HEADLESS:BOOL=ON' "$stage/build/arm/CMakeCache.txt" || { echo 'This is not a headless build'; exit 1; }
 grep -qx "MKDS_REGION:STRING=$region" "$stage/build/arm/CMakeCache.txt" || { echo 'Build region mismatch'; exit 1; }
+if test "${MKDS_RASTERIX:-0}" = 1; then
+    grep -qx 'ZYBO_ENABLE_RASTERIX:BOOL=ON' "$stage/build/arm/CMakeCache.txt" || { echo 'RasterIX was not compiled in'; exit 1; }
+    grep -qx 'ZYBO_RASTERIX_MODEL:BOOL=ON' "$stage/build/arm/CMakeCache.txt" || { echo 'Use the model build for QEMU; DMA requires the board'; exit 1; }
+fi
 mkdir -p "$root/artifacts/headless-$region"
 out=$(mktemp -d "$root/artifacts/headless-$region/run.XXXXXX")
 printf '%s\n' "$out" > "$root/build/last-headless-run.txt"
 printf '%q ' "$@" > "$out/input-arguments.txt"
 printf '\nframes=%s region=%s\n' "$frames" "$region" >> "$out/input-arguments.txt"
+printf 'MKDS_RASTERIX=%s\n' "${MKDS_RASTERIX:-0}" >> "$out/input-arguments.txt"
+sha256sum "$stage/build/arm/mkds-upstream/mkds-headless" > "$out/executable.sha256"
 ulimit -c 0
 timeout 180 qemu-arm -cpu cortex-a9 -L /usr/arm-linux-gnueabihf \
     "$stage/build/arm/mkds-upstream/mkds-headless" "$rom" \

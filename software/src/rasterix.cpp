@@ -59,7 +59,7 @@ struct ZyboRasterix {
     }
     const char *prepare(const FrameSnapshot &f) {
         const auto &g = f.frame3d;
-        if (g.polygon_count > GX_MAX_POLYGONS || g.vertex_count > GX_MAX_VERTICES) return "invalid geometry counts";
+        if (g.polygon_count > GX_MAX_POLYGONS || g.vertex_count > GX_MAX_VERTICES) throw std::runtime_error("invalid geometry counts");
         unsigned ca = (g.clear_color >> 16) & 31;
         if (ca && ca != 31) return "translucent clear";
         // First milestone follows the software reference's Z-buffer path.
@@ -70,7 +70,7 @@ struct ZyboRasterix {
             const auto &p = g.polygons[i]; textureIndex[i] = -1;
             if (p.hidden) continue;
             if ((p.count != 3 && p.count != 4) || p.first > g.vertex_count || p.count > g.vertex_count - p.first)
-                return "invalid polygon indices";
+                throw std::runtime_error("invalid polygon indices");
             if (p.viewport[0] > p.viewport[2] || p.viewport[1] > p.viewport[3] || p.viewport[3] > 191)
                 return "unsupported viewport";
             if (((p.attr >> 16) & 31) != 31) return "translucent or wireframe polygon";
@@ -83,11 +83,14 @@ struct ZyboRasterix {
             bool mirrorS = (p.teximage & (1u<<16)) && (p.teximage & (1u<<18));
             bool mirrorT = (p.teximage & (1u<<17)) && (p.teximage & (1u<<19));
             unsigned ew = w*(mirrorS ? 2:1), eh = h*(mirrorT ? 2:1);
-            if (ew > 256 || eh > 256) return "texture exceeds configured TMU size after mirror expansion";
+            if (ew > rr::RenderConfig::TEXTURE_BUFFER_MAX_TEXTURE_SIZE || eh > rr::RenderConfig::TEXTURE_BUFFER_MAX_TEXTURE_SIZE)
+                return "texture exceeds configured TMU size after mirror expansion";
             uint32_t key = p.teximage & 0x3fffffff;
             auto it = std::find_if(textures.begin(), textures.end(), [&](const Texture &t) { return t.key == key && t.palette == p.pltt; });
             if (it == textures.end()) {
-                if (textures.size() >= 240 || bytes + ew*eh*4 > 16*1024*1024) return "texture capacity";
+                constexpr unsigned page = rr::RenderConfig::TEXTURE_PAGE_SIZE;
+                unsigned allocation = 2*((ew*eh*2+page-1)/page)*page;
+                if (textures.size() >= 240 || bytes + allocation > rr::RenderConfig::NUMBER_OF_TEXTURE_PAGES*page) return "texture capacity";
                 Texture t{key, p.pltt, w, h, 0, 0, std::vector<uint32_t>(w*h)};
                 if (!tex_decode(&map, f.vram, p.teximage, p.pltt, t.pixels.data())) return "texture decode failure";
                 for (uint32_t px : t.pixels) if ((px >> 24) != 0 && (px >> 24) != 31) return "fractional decoded alpha";
@@ -97,7 +100,7 @@ struct ZyboRasterix {
                         expanded[y*ew+x] = t.pixels[(y<h ? y:2*h-1-y)*w + (x<w ? x:2*w-1-x)];
                     t.pixels=std::move(expanded); t.w=ew; t.h=eh;
                 }
-                textures.push_back(std::move(t)); bytes += ew*eh*4;
+                textures.push_back(std::move(t)); bytes += allocation;
                 textureIndex[i] = static_cast<int>(textures.size() - 1);
             } else textureIndex[i] = static_cast<int>(it - textures.begin());
         }

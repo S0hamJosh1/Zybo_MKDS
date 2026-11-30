@@ -33,6 +33,24 @@ def main():
     texpath = Path("lib/gl/renderer/softwarerasterizer/TextureMap.hpp")
     tex = replace_once((source / texpath).read_text(), '        return pageOffset + offset;',
         '        return pageOffset - RenderConfig::GRAM_MEMORY_LOC + offset;')
+    tex = replace_once(tex, '''        if (m_wrapModeS == TextureWrapMode::CLAMP_TO_EDGE)
+        {
+            return { static_cast<uint32_t>(std::clamp(sInt, static_cast<int32_t>(0), m_textureMaskW)),
+                static_cast<uint32_t>(std::clamp(tInt, static_cast<int32_t>(0), m_textureMaskH)) };
+        }
+        // REPEAT - use bitmask for power-of-2 textures
+        return { static_cast<uint32_t>(sInt & m_textureMaskW),
+            static_cast<uint32_t>(tInt & m_textureMaskH) };''', '''        return {
+            static_cast<uint32_t>(m_wrapModeS == TextureWrapMode::CLAMP_TO_EDGE
+                ? std::clamp(sInt, 0, m_textureMaskW) : (sInt & m_textureMaskW)),
+            static_cast<uint32_t>(m_wrapModeT == TextureWrapMode::CLAMP_TO_EDGE
+                ? std::clamp(tInt, 0, m_textureMaskH) : (tInt & m_textureMaskH)) };''')
+    attrpath = Path("lib/gl/renderer/softwarerasterizer/AttributeInterpolator.cpp")
+    attr = (source / attrpath).read_text()
+    for name in ("textures", "textureMipmap"):
+        attr = replace_once(attr,
+            f'    std::array<InterpolatedAttributesData::Texture, RenderConfig::TMU_COUNT> {name};',
+            f'    std::array<InterpolatedAttributesData::Texture, RenderConfig::TMU_COUNT> {name} {{}};')
     shutil.copytree(source / "lib", dest / "lib", dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy2(source / "CMakeLists.txt", dest / "CMakeLists.txt")
@@ -40,6 +58,7 @@ def main():
     (dest / path).write_text(text, newline="\n")
     (dest / modelpath).write_text(model, newline="\n")
     (dest / texpath).write_text(tex, newline="\n")
+    (dest / attrpath).write_text(attr, newline="\n")
     print(f"Prepared offscreen RasterIX at {dest}")
 
 if __name__ == "__main__": main()

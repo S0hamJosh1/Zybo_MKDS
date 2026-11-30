@@ -22,7 +22,8 @@ board-validated FPGA port yet**.
 resource fit, timing closure, or board booting. The US game cross-build and a
 3,600-frame native ARM run through menus into a race passed under QEMU user mode.
 The game currently selects software rendering;
-the live game-to-RasterIX renderer adapter is still to be implemented. Audio and
+an initial offscreen RasterIX adapter now passes model tests and renders supported
+game frames, with explicit software fallback for others. Audio and
 complete Linux image packaging are pending. See [status](docs/STATUS.md).
 
 ## Get the dependencies
@@ -99,8 +100,8 @@ of Git. Decompiled source and original game assets are separate inputs.
 1. Extend native runtime coverage to repeated races, saves, audio, and controls.
 2. Validate the Vivado design on 2024.2 and adjust for Z7-10 resource/timing limits.
 3. Finish kernel/boot packaging and hardware diagnostics.
-4. Implement and verify the DS-to-RasterIX graphics adapter, including alpha,
-   ordering, depth behavior, and display capture.
+4. Extend the DS-to-RasterIX adapter to fractional alpha and special effects,
+   then validate the DMA path on board. See [renderer status](docs/RASTERIX.md).
 5. Measure and debug the compiled game on the Zybo itself.
 
 See [hardware/software interface](docs/ARCHITECTURE.md) and

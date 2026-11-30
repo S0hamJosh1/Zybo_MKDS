@@ -17,6 +17,14 @@
   mode: nickname confirmation, title/menu, class/character/kart/cup selection,
   race intro, then driving. Both screens render with the software reference
   rasterizer. This is not a Zybo performance or RasterIX rendering test.
+- RasterIX model tests pass for depth, orientation, binary coverage, cutout
+  textures, mirrors, mixed-axis wrapping, viewports, fallback, and repeated
+  context creation on native Linux and the ARM32 build under QEMU.
+- A second US 3,600-frame ARM/QEMU run with the RasterIX model completed:
+  93 geometry render calls, 27 empty clears, and 39 software fallbacks.
+  Race-intro imagery was inspected. Driving still falls back for translucency.
+- The DMA kernel module compiles against Linux 5.15 x86-64 headers (not loaded).
+  Board DMA game frontend and asset-free smoke test cross-compile for ARM32.
 
 ## Implemented, awaiting build or hardware validation
 
@@ -35,7 +43,8 @@
   section pragmas mentioned in its comments. Overlay reset behavior needs a
   repeated-race runtime check; do not infer it from those comments.
 - Full Vivado validation, synthesis, implementation, utilization and timing.
-- Safe DMA-proxy integration and build recipes for the selected Linux version.
+- Validate the project DMA driver and recipe against the PetaLinux board kernel,
+  then exercise interrupts, readback, timeout recovery, and DDR visibility.
 - Extend the initial offscreen game-to-RasterIX backend beyond opaque/cutout
   frames. Two-pass coverage preserves binary alpha; fractional DS alpha and
   special effects still fall back to the software reference. See RASTERIX.md.

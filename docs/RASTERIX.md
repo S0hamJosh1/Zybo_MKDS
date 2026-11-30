@@ -60,6 +60,8 @@ output, and context reuse. It does not validate RTL or hardware DMA.
 - The one-TMU software model stops indexing a nonexistent second interpolator.
 - Model texture-page addresses subtract the configured GRAM base before indexing
   host memory. Hardware commands retain their physical addresses.
+- Model texture sampling treats S and T wrapping independently and initializes
+  disabled texture attributes instead of reading indeterminate values.
 
 Readback uses `pipeline().readBackColorBuffer`, which emits commit/fence commands.
 `glFinish` and `glFlush` are stubs in this revision and are not used as fences.
@@ -67,8 +69,19 @@ The hardware's actual completion/DDR visibility must still be verified on board.
 
 ## Hardware handoff still in progress
 
-The checked userspace DMA transport is source-level integration only. A tested
-kernel driver/recipe, timeout recovery, and hardware smoke test are still needed.
-Do not install the upstream example DMA-proxy driver unchanged: inspection found
-unchecked buffer indices/lengths and incomplete timeout cleanup. Vivado resource
-fit, timing, and board rendering remain unverified.
+The project now has a bounded DMA kernel driver, versioned userspace transport,
+PetaLinux recipe, and asset-free `zybo_rix_smoke` executable. See
+[DMA bring-up](../linux/RASTERIX_DMA.md). The module compiles against Linux 5.15
+host headers; the board frontend and smoke test compile for ARM32. Runtime DMA,
+the target PetaLinux kernel build, Vivado fit/timing, and board rendering remain
+unverified. Do not substitute the upstream example DMA-proxy driver.
+
+## US game evidence
+
+An ARM/QEMU run completed 3,600 simulated frames with RasterIX model mode enabled:
+93 calls rendered visible geometry, 27 cleared empty scenes, and 39 used software
+fallback. The course intro (including road, grandstand, sky, and track textures)
+was visually inspected. Fractional-alpha textures in character selection and
+translucent/large-mirrored textures during racing still trigger fallback.
+These are model results, not FPGA performance numbers or a complete accelerated
+race. Headless capture/dump behavior means render-call counts differ from frames.

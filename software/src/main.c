@@ -21,6 +21,11 @@ static uint64_t now_ns(void) {
     return (uint64_t)ts.tv_sec * 1000000000u + ts.tv_nsec;
 }
 int main(int argc, char **argv) {
+#ifndef ZYBO_ENABLE_RASTERIX
+    if (getenv("MKDS_RASTERIX") && !strcmp(getenv("MKDS_RASTERIX"),"1")) {
+        fprintf(stderr,"RasterIX was not compiled into this executable\n"); return 2;
+    }
+#endif
     const char *rom = NULL, *fb = "/dev/fb0", *event = NULL, *gpio = NULL, *save = "mkds.sav";
     unsigned frame_limit = 0;
     for (int i = 1; i < argc; ++i) {
