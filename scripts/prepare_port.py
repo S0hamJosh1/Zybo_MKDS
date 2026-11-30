@@ -56,6 +56,14 @@ def patch_c11_labels(text):
         text = replace_once(text, f"skip{ordinal}KartFlip:\n", f"skip{ordinal}KartFlip: ;\n")
     return text
 
+def patch_headless_renderer(text):
+    # Keep upstream 2D composition and capture behavior; replace only the 3D hook.
+    return replace_once(text, '#include "gpu2d.h"', '''#include "gpu2d.h"
+#ifdef ZYBO_ENABLE_RASTERIX
+#include "zybo_rasterix.h"
+#define soft3d_render zybo_render_3d
+#endif''')
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "build/prepared/mkds-android")
@@ -69,6 +77,7 @@ def main():
         "port/CMakeLists.txt": patch_cmake((source / "port/CMakeLists.txt").read_text()),
         "port/platform/hostside/hostapi_impl.c": patch_rom_loader((source / "port/platform/hostside/hostapi_impl.c").read_text()),
         "decomp/src/Main/Kart/kart_participant_record.c": patch_c11_labels((source / "decomp/src/Main/Kart/kart_participant_record.c").read_text()),
+        "port/host/render.c": patch_headless_renderer((source / "port/host/render.c").read_text()),
     }
     for name in ("port", "decomp", "tools"):
         shutil.copytree(source / name, destination / name, dirs_exist_ok=True,

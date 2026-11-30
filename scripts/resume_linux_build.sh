@@ -9,6 +9,7 @@ source scripts/local_linux_tools.sh
 rsync -a software scripts tests "$stage/"
 cd "$stage"
 python3 scripts/prepare_port.py
+python3 scripts/prepare_rasterix.py
 cmake -S software -B build/arm -DCMAKE_TOOLCHAIN_FILE=cmake/arm-linux-gnueabihf.cmake \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF "$@"
 cmake --build build/arm -j4 > "$root/build/arm-us-build.log" 2>&1 || {

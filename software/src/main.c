@@ -3,6 +3,10 @@
 #include "guest_if.h"
 #include "hostapi.h"
 #include "gpu2d.h"
+#ifdef ZYBO_ENABLE_RASTERIX
+#include "zybo_rasterix.h"
+#define soft3d_render zybo_render_3d
+#endif
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,7 +55,7 @@ int main(int argc, char **argv) {
     uint32_t *layer = pixels, *top = pixels + 256 * 192, *bottom = pixels + 2 * 256 * 192;
     uint64_t window_start = now_ns(), render_ns = 0, present_ns = 0;
     unsigned count = 0, window_frames = 0;
-    fprintf(stderr, "Backend: software reference. FPGA rasterization is not enabled in this executable.\n");
+    fprintf(stderr, "Renderer selection: %s\n", getenv("MKDS_RASTERIX") ? "requested RasterIX; see backend log" : "software reference");
     for (;;) {
         hapi_sem_wait(ready);
         const FrameSnapshot *frame = guest_frame_acquire();

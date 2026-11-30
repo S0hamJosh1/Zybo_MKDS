@@ -36,10 +36,9 @@
   repeated-race runtime check; do not infer it from those comments.
 - Full Vivado validation, synthesis, implementation, utilization and timing.
 - Safe DMA-proxy integration and build recipes for the selected Linux version.
-- A game-to-RasterIX backend. Upstream's external color buffer is RGB565 and
-  does not directly supply the DS 3D layer's 5-bit alpha. This must be solved
-  before claiming correct 2D/3D composition. Several GL operations are also
-  unimplemented upstream; do not assume generic OpenGL compatibility.
+- Extend the initial offscreen game-to-RasterIX backend beyond opaque/cutout
+  frames. Two-pass coverage preserves binary alpha; fractional DS alpha and
+  special effects still fall back to the software reference. See RASTERIX.md.
 - Display presentation synchronization: the software baseline writes one
   scanout buffer and may tear. The CDC test alone does not prove tear-free
   rendering or absence of stale DDR transactions.
