@@ -16,7 +16,7 @@ def generate(config):
     for name in ("color0", "color1", "color2", "depth", "stencil", "scanout"):
         start = number(m[name])
         # DS rendering uses RGBA8888; HDMI scanout remains RGB565.
-        bytes_used = frame_size * 2 if name.startswith("color") else frame_size
+        bytes_used = frame_size * 2 if name.startswith("color") or name == "stencil" else frame_size
         regions.append((start, start + bytes_used, name))
     regions.sort()
     for start, end, name in regions:

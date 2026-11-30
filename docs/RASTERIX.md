@@ -25,11 +25,15 @@ polygon alpha applied to each draw. This retains all 32 original alpha levels
 without reducing RGB precision or rasterizing pixels on the CPU. Extra texture
 uploads and draws are a performance tradeoff requiring board measurement.
 
-Eight-bit stencil retains six-bit polygon IDs, a translucent marker, and a shadow
-mask. Repeated translucent IDs do not blend twice. Shadow masks record depth
+The low stencil byte retains six-bit polygon IDs, a translucent marker, and a
+shadow mask. Repeated translucent IDs do not blend twice. Shadow masks record depth
 failures; shadow draws exclude their own surface ID. Clear depth is respected.
 The compact stencil register has a project-specific 32-bit layout and supports
 only the four test masks and four write masks used by this renderer.
+The framebuffer plane is now **32 bits per pixel**: bits 7:0 are stencil, bit 8
+is the retained fog flag, bits 15:9 are zero, and bits 31:16 hold fog distance.
+The memory map reserves four bytes per pixel for this plane. Old eight-bit
+stencil bitstreams are incompatible with the new software.
 
 Toon lookup runs on interpolated primary red before texture modulation. Highlight
 uses primary red as gray intensity and adds the selected toon color afterwards,
@@ -42,17 +46,21 @@ extension, not a generic OpenGL shader API.
 Fog supports the 32-entry density table, offset/shift, Z or W distance, per-polygon
 enable, alpha-only mode and uniform rear-plane fog. First boundary is offset plus
 step; shifts 11..15 select only the endpoints. Density 127 maps to 128. Texture
-holes are rejected before fog, so fog cannot fill them; a fogged alpha-zero pixel
-still writes depth. W distance uses an integer reciprocal of RasterIX's
+holes leave the rear-plane metadata intact. W distance uses an integer reciprocal of RasterIX's
 interpolated inverse-W, with backpressure for 40 cycles. Z fog accepts one pixel
 per clock. These are pipeline capabilities, not measured board performance.
 
-**Fog is currently applied per fragment before blending**, as in the port's GL
-backend. The DS instead fogs the completed framebuffer using retained depth and
-an accumulated fog flag. Mixed translucent overlaps, shadow/fog interaction and
-the near-boundary DS alpha glitch therefore are not exact. W-buffer depth tests
-still use the existing Z approximation. Correct final framebuffer fog needs a
-separate pass and stored fog metadata; it is not silently provided by this stage.
+Fog is applied **once to the completed framebuffer**, after translucent blending
+and shadow draws. Opaque fragments replace the fog flag; translucent fragments
+AND their flag with the destination. Fog distance changes only on depth writes.
+The final fullscreen GPU pass fetches color and metadata, changes color only,
+then proceeds to normal readback. Even an alpha-zero destination participates.
+Feature bits 11/12 select alpha-only/W distance; bit 13 selects the final pass;
+bit 14 supplies the rear-plane fog flag during clears. The final-pass wrapper
+disables blend/test operations while keeping framebuffer fetches enabled.
+
+The near-boundary DS fog-alpha glitch and exact DS six-bit color rounding are
+not reproduced. W-buffer depth tests still use the existing Z approximation.
 Table semantics reference: [GBATEK](https://mgba-emu.github.io/gbatek/#400035ch---fog_offset---fog-depth-offset-w).
 
 Wireframe, equal-depth, enabled edge marking/clear-image modes,
@@ -146,4 +154,4 @@ race frame that previously crashed the large-texture uploader.
 
 This is one scripted race segment, not all courses/items or a completed race,
 and provides no FPGA performance measurement. W-buffer and anti-aliasing remain
-approximations; final-framebuffer fog and the unsupported modes above need future work.
+approximations; the unsupported modes above need future work.

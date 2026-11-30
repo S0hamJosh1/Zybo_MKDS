@@ -6,9 +6,9 @@ module tb_ds_fog;
     reg [15:0] user=0;
     wire lr,sready,mvalid;
     wire [31:0] color;
-    wire [15:0] outUser;
+    wire [15:0] outUser,fogDepth;
     ZyboDsFog #(.USER_WIDTH(16)) dut(clk,resetn,lv,lr,ll,ld,fc,en,alphaOnly,wMode,
-        sready,valid,user,zw,zz,src,ready,mvalid,outUser,color);
+        sready,valid,user,zw,zz,src,ready,mvalid,outUser,color,fogDepth);
     integer i,sh,off,depth,step,idx,frac,den,d,expn,j,cycles;
     reg [63:0] wide;
     reg [31:0] expected,held;

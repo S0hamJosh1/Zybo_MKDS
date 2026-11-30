@@ -17,6 +17,10 @@ stage=$(cat build/linux-stage-path.txt)
 rix="$stage/third_party/RasterIX/rtl/RasterIX"
 patched="$stage/build/prepared/RasterIX/rtl/RasterIX"
 "${iv[@]}" -g2012 -I "$patched" -I "$rix" -s tb_ds_stencil -o build/ds_stencil.vvp \
-    hardware/rtl/ZyboDsBlend.v tests/tb_ds_stencil.v "$patched/PerFragmentPipeline.v" \
+    hardware/rtl/ZyboDsBlend.v hardware/rtl/ZyboDsFog.v tests/tb_ds_stencil.v "$patched/PerFragmentPipeline.v" \
     "$rix/../Float/rtl/float/ValueDelay.v" "$rix/TestFunc.v" "$rix/StencilOp.v" "$rix/LogicOp.v"
 "$vv" build/ds_stencil.vvp
+"${iv[@]}" -g2012 -I "$patched" -I "$rix" -s tb_ds_postfog -o build/ds_postfog.vvp \
+    hardware/rtl/ZyboDsBlend.v hardware/rtl/ZyboDsFog.v tests/tb_ds_postfog.v "$patched/PerFragmentPipeline.v" \
+    "$rix/../Float/rtl/float/ValueDelay.v" "$rix/TestFunc.v" "$rix/StencilOp.v" "$rix/LogicOp.v"
+"$vv" build/ds_postfog.vvp

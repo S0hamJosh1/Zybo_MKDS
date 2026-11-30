@@ -1,12 +1,13 @@
 `timescale 1ns/1ps
 module tb_ds_stencil;
     reg clk=0; always #5 clk=~clk;
-    reg ready=1, valid=0;
+    reg ready=1, valid=0, resetn=0;
     reg [31:0] conf=0, stencilConf=0, src=32'hff0000ff, depth=100;
-    reg [7:0] dstStencil=0;
+    reg [31:0] dstStencil=0;
     wire outValid, colorWrite, stencilWrite;
-    wire [7:0] stencil;
-    PerFragmentPipeline dut(.aclk(clk),.resetn(1'b1),.conf(conf),
+    wire [31:0] stencil;
+    PerFragmentPipeline dut(.aclk(clk),.resetn(resetn),.conf(conf),
+        .fogLutValid(1'b0),.fogLutLast(1'b0),.fogLutData(32'd0),.fogColor(32'd0),
         .confFeatureEnable(32'h1c),.confStencilBufferConfig(stencilConf),
         .s_frag_tlast(1'b0),.s_frag_tkeep(1'b1),.s_frag_tvalid(valid),
         .s_frag_tcolor(src),.s_frag_tdepth(depth),.s_frag_tindex(14'd0),
@@ -28,7 +29,7 @@ module tb_ds_stencil;
             @(negedge clk); valid=0;
             // Stall with the fragment inside the pipeline, then resume.
             ready=0; repeat(2) @(negedge clk); ready=1;
-            for(i=0;i<6;i=i+1) begin
+            for(i=0;i<8;i=i+1) begin
                 @(posedge clk); #1;
                 if(outValid) begin
                     seen=seen+1;
@@ -46,6 +47,7 @@ module tb_ds_stencil;
         // depth LESS, alpha GREATER 0; full color/depth write masks.
         conf=2 | (5<<3) | (31<<14);
         repeat(5) @(negedge clk);
+        resetn=1;
         // Packed DS register: func:3, test-mask:2, ref:8, ops:9, clear:8, write-mask:2.
         run((47<<5)|(2<<13)|(1<<30),100,255,0,47,1,1);
         run(6|(1<<3)|(111<<5)|(2<<13)|(1<<30),100,123,111,111,0,1);

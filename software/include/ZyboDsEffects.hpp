@@ -15,7 +15,7 @@ class ZyboDsEffects {
                 int16_t((((c>>10)&31)<<3)|(((c>>10)&31)>>2)), 0};
     }
 public:
-    unsigned flags=0; // bit0 toon, bit1 highlight, bit2 alpha-only fog, bit3 W fog
+    unsigned flags=0; // toon, highlight, alpha-only, W distance, final pass, rear-plane fog
     bool fogEnabled=false;
     void setFogColor(const Vec4iColorRGBA& c) { fogColor=c; }
     void setTables(const FogLutStreamCmd& cmd) {
@@ -39,8 +39,7 @@ public:
         }
         return c;
     }
-    Vec4iColorRGBA fog(unsigned z, float inverseW, Vec4iColorRGBA c) const {
-        if(!fogEnabled) return c;
+    unsigned fogDepth(unsigned z, float inverseW) const {
         unsigned depth=z>>1;
         if(flags&8) {
             // Match the RTL's integer reciprocal of the supplied IEEE 1/W.
@@ -49,6 +48,9 @@ public:
             depth=power>39 ? 65535 : power<0 ? 0 :
                 unsigned(std::min<uint64_t>(65535,(uint64_t(1)<<power)/((bits&0x7fffff)|0x800000)));
         }
+        return depth;
+    }
+    Vec4iColorRGBA fog(unsigned depth, Vec4iColorRGBA c) const {
         unsigned step=1024u>>std::min(shift,10u);
         unsigned first=offset+step;
         unsigned delta=depth>first ? depth-first:0;

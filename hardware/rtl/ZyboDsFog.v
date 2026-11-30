@@ -2,7 +2,8 @@
 // Z fog accepts one pixel/clock. W fog uses a bounded 40-cycle integer reciprocal
 // to avoid a large combinational divider on XC7Z010. All streams honor stalls.
 module ZyboDsFog #(
-    parameter USER_WIDTH=1, SUB_PIXEL_WIDTH=8, SUB_PIXEL_CALC_PRECISION=8
+    parameter USER_WIDTH=1, SUB_PIXEL_WIDTH=8, SUB_PIXEL_CALC_PRECISION=8,
+    parameter DEPTH_ONLY=0, DIRECT_DEPTH=0
 ) (
     input wire aclk, resetn,
     input wire s_fog_lut_axis_tvalid,
@@ -18,7 +19,8 @@ module ZyboDsFog #(
     input wire m_ready,
     output reg m_valid,
     output reg [USER_WIDTH-1:0] m_user,
-    output reg [31:0] m_color
+    output reg [31:0] m_color,
+    output reg [15:0] m_fogDepth
 );
     reg [6:0] density[0:31];
     reg [5:0] cursor;
@@ -86,12 +88,13 @@ module ZyboDsFog #(
     wire [39:0] nextQuotient={quotient[38:0],subtract};
     wire [24:0] nextRemainder=subtract ? trial-{1'b0,denominator}:trial;
     wire [15:0] wDepth=|nextQuotient[39:16] ? 16'hffff:nextQuotient[15:0];
-    wire [15:0] zDepth=s_depthZ[31] ? 16'd0 : |s_depthZ[30:16] ? 16'h7fff : {1'b0,s_depthZ[15:1]};
+    wire [15:0] zDepth=DIRECT_DEPTH ? s_depthZ[15:0] :
+        s_depthZ[31] ? 16'd0 : |s_depthZ[30:16] ? 16'h7fff : {1'b0,s_depthZ[15:1]};
     // IEEE inverseW = mantissa * 2^(exponent-150); W*8 = 2^(153-exponent)/mantissa.
     wire [7:0] exponent=s_depth[30:23];
     assign s_ready=!busy && (!m_valid || m_ready);
     always @(posedge aclk) begin
-        if(!resetn) begin busy<=0; m_valid<=0; remaining<=0; m_color<=0; m_user<=0; end
+        if(!resetn) begin busy<=0; m_valid<=0; remaining<=0; m_color<=0; m_user<=0; m_fogDepth<=0; end
         else begin
             if(m_valid && m_ready) m_valid<=0;
             if(s_valid && s_ready) begin
@@ -101,7 +104,8 @@ module ZyboDsFog #(
                     remainder<=0; denominator<={1'b1,s_depth[22:0]};
                     heldColor<=s_texelColor; heldFog<=confFogColor; heldAlphaOnly<=confAlphaOnly;
                 end else begin
-                    m_color<=fog(confW ? (exponent<114 ? 16'hffff:16'd0):zDepth,
+                    m_fogDepth<=confW ? (exponent<114 ? 16'hffff:16'd0):zDepth;
+                    m_color<=DEPTH_ONLY ? s_texelColor : fog(confW ? (exponent<114 ? 16'hffff:16'd0):zDepth,
                                  s_texelColor,confFogColor,confEnable,confAlphaOnly);
                     m_valid<=1;
                 end
@@ -110,7 +114,8 @@ module ZyboDsFog #(
                 quotient<=nextQuotient; remainder<=nextRemainder; remaining<=remaining-1'b1;
                 if(remaining==1) begin
                     busy<=0; m_valid<=1;
-                    m_color<=fog(wDepth,heldColor,heldFog,1'b1,heldAlphaOnly);
+                    m_fogDepth<=wDepth;
+                    m_color<=DEPTH_ONLY ? heldColor : fog(wDepth,heldColor,heldFog,1'b1,heldAlphaOnly);
                 end
             end
         end

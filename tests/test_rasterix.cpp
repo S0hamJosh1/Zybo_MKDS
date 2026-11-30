@@ -213,9 +213,33 @@ int main(int argc,char **argv) {
     for(auto &d:f->frame3d.fog_table) d=127;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[100]==0x1f00ff00); // rear-plane fog flag
+    for(auto pixel:out) assert(pixel==0x1f00ff00); // fullscreen final pass, including borders
     f->frame3d.clear_color&=~(1u<<15);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[100]==0x1f0000ff);
+    // Fog must be applied AFTER translucent blending, using retained depth.
+    *f=FrameSnapshot{}; f->frame3d.disp3dcnt=128|8;
+    f->frame3d.fog_color=(31u<<5)|(31u<<16);
+    for(unsigned i=0;i<32;++i) f->frame3d.fog_table[i]=i*4;
+    triangle(*f,0,0,0,31); triangle(*f,-2048,31,0,0);
+    f->frame3d.polygons[0].attr=(31u<<16)|(1u<<24)|(1u<<15);
+    f->frame3d.polygons[1].attr=(15u<<16)|(2u<<24)|(1u<<15);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    mist=out[40*256+50];
+    assert((mist&255)>=65 && (mist&255)<=69 && ((mist>>8)&255)>=117 && ((mist>>8)&255)<=121);
+    assert(((mist>>16)&255)>=65 && ((mist>>16)&255)<=69);
+    f->frame3d.polygons[1].attr|=1u<<11; // translucent depth update selects nearer fog distance
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    mist=out[40*256+50];
+    assert((mist&255)>=97 && (mist&255)<=101 && ((mist>>8)&255)>=53 && ((mist>>8)&255)<=57);
+    // Translucent fog flags AND the destination flag; neither side can re-enable it.
+    for(unsigned disabled=0;disabled<2;++disabled) {
+        f->frame3d.polygons[0].attr|=1u<<15; f->frame3d.polygons[1].attr|=1u<<15;
+        f->frame3d.polygons[disabled].attr&=~(1u<<15);
+        assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+        mist=out[40*256+50];
+        assert((mist&255)>=125 && (mist&255)<=129 && ((mist>>8)&255)==0 && ((mist>>16)&255)>=125);
+    }
     // Repeated render and destroy/recreate must not retain textures or stale state.
     zybo_rix_destroy(ctx); ctx=zybo_rix_create(why,sizeof(why)); assert(ctx);
     *f=FrameSnapshot{}; f->frame3d.clear_color=31u | (31u<<16);

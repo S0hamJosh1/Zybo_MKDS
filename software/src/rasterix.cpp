@@ -133,19 +133,8 @@ struct ZyboRasterix {
         unsigned c = g.clear_color;
         float a = ((c >> 16) & 31) / 31.0f;
         GLfloat clear[4]={(c&31)/31.0f,((c>>5)&31)/31.0f,((c>>10)&31)/31.0f,a};
-        if((g.disp3dcnt&128) && (c&(1u<<15))) {
-            // Uniform rear-plane fog is one clear-color calculation, not CPU
-            // rasterization. The rear-plane depth register is already 15 bits.
-            unsigned shift=(g.disp3dcnt>>8)&15, step=1024u>>std::min(shift,10u);
-            unsigned depth=g.clear_depth&32767, first=(g.fog_offset&32767)+step;
-            unsigned delta=depth>first ? depth-first:0;
-            unsigned i=std::min(31u,delta/step), next=std::min(31u,i+1), frac=i==31 ? 0:delta%step;
-            if(shift>10) { i=next=depth>(g.fog_offset&32767) ? 31:0; frac=0; }
-            unsigned d=((g.fog_table[i]&127)*(step-frac)+(g.fog_table[next]&127)*frac)/step;
-            if(d==127) d=128;
-            for(unsigned ch=(g.disp3dcnt&64) ? 3:0;ch<4;++ch)
-                clear[ch]=(clear[ch]*(128-d)+fogColor[ch]*d)/128.0f;
-        }
+        rr::RIXGL::getInstance().pipeline().featureEnable().setDsShading((c&(1u<<15)) ? 32:0);
+        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS);
         glDisable(GL_SCISSOR_TEST); glDepthMask(GL_TRUE);
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
         glClearColor(clear[0],clear[1],clear[2],clear[3]);
@@ -228,6 +217,19 @@ struct ZyboRasterix {
             } else draw();
             }
         }
+        if(g.disp3dcnt&128) {
+            // One GPU fullscreen pass reads the completed framebuffer and its
+            // retained fog metadata. Color readback happens only afterwards.
+            glViewport(0,0,256,192); glDisable(GL_TEXTURE_2D); glDisable(GL_FOG);
+            glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
+            glEnable(GL_BLEND); glEnable(GL_STENCIL_TEST); // enable destination fetches
+            glStencilMask(0); glStencilFunc(GL_ALWAYS,0,255); glStencilOp(GL_KEEP,GL_KEEP,GL_KEEP);
+            glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+            rr::RIXGL::getInstance().pipeline().featureEnable().setDsShading(16|((g.disp3dcnt&64) ? 4:0));
+            glColor4f(1,1,1,1); glBegin(GL_TRIANGLE_FAN);
+            glVertex4f(-1,-1,0,1); glVertex4f(1,-1,0,1);
+            glVertex4f(1,1,0,1); glVertex4f(-1,1,0,1); glEnd();
+        }
         checkGL();
         // This emits commit + fence, uploads, and reads without HDMI buffer swapping.
         if (!rr::RIXGL::getInstance().pipeline().readBackColorBuffer(
@@ -258,8 +260,8 @@ extern "C" ZyboRasterix *zybo_rix_create(char *error, unsigned capacity) {
         glDepthRange(0,1);
         glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDisable(GL_FOG); glDisable(GL_STENCIL_TEST);
         glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS);
-        // The patched pixel pipeline rejects texture holes before fog. Fog may
-        // legitimately produce alpha zero while still writing depth/stencil.
+        // The patched pixel pipeline rejects texture holes. The final fog pass
+        // can legitimately produce alpha zero without discarding its color.
         glDisable(GL_ALPHA_TEST);
         checkGL(); active = true; return ctx.release();
     } catch (const std::exception &e) {

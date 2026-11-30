@@ -32,5 +32,12 @@ class MemoryLayoutTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Overlapping"):
             generator.generate(self.config)
 
+    def test_stencil_metadata_is_four_bytes_per_pixel(self):
+        # This would fit with two-byte stencil allocation but overlaps the
+        # current 32-bit stencil/fog metadata plane.
+        self.config["memory"]["scanout"] = "0x018e1000"
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            generator.generate(self.config)
+
 if __name__ == "__main__":
     unittest.main()

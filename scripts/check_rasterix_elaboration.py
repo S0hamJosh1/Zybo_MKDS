@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 stage = Path((root/'build/linux-stage-path.txt').read_text().strip())
 rtl = stage/'third_party/RasterIX/rtl'
 patched = stage/'build/prepared/RasterIX/rtl/RasterIX'
-for name in ('prepare_rasterix.py', 'rasterix_effects.py', 'rasterix_shading.py'):
+for name in ('prepare_rasterix.py', 'rasterix_effects.py', 'rasterix_shading.py', 'rasterix_postfog.py'):
     if (stage/'scripts'/name).read_bytes() != (root/'scripts'/name).read_bytes():
         raise SystemExit('Stale staging patches; run test_rasterix_model.sh first')
 sources=[]

@@ -32,8 +32,10 @@
   red values and stream bubbles; the complete patched EF core elaborates.
 - Fog model tests cover Z/W distance, alpha-only mode, depth writes with zero
   output alpha, enable transitions and rear-plane clears. RTL covers every shift,
-  table boundaries, reciprocal conversion and backpressure. This is per-fragment
-  fog; final-framebuffer DS fog semantics remain a compatibility limitation.
+  table boundaries, reciprocal conversion and backpressure. The final framebuffer
+  pass is tested for translucent fog-flag AND behavior, retained depth, depth
+  updates, alpha-zero destinations and fullscreen coverage. Model tests pass on
+  native Linux and ARM/QEMU; AddressSanitizer passes the synthetic suite.
   Full EF core elaborates with Verilator 5.026; upstream lint warnings remain.
 - AddressSanitizer passes the synthetic renderer suite and replay of the race
   frame that exposed the large-texture uploader array overrun.
@@ -59,7 +61,7 @@
 - Full Vivado validation, synthesis, implementation, utilization and timing.
 - Validate the project DMA driver and recipe against the PetaLinux board kernel,
   then exercise interrupts, readback, timeout recovery, and DDR visibility.
-- Broader graphics compatibility: final-framebuffer fog, edge marking, clear-image mode,
+- Broader graphics compatibility: edge marking, clear-image mode,
   wireframe, equal-depth and DS W-buffer/anti-aliasing precision. Fractional alpha
   and race shadows are implemented; see RASTERIX.md for tested scope.
 - Display presentation synchronization: the software baseline writes one
