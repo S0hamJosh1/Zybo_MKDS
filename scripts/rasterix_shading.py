@@ -29,7 +29,10 @@ def prepare_shading(edit, dest):
         ('    Fog m_fog {};', '    Fog m_fog {};\n    ZyboDsEffects m_ds {};')])
     edit('lib/gl/renderer/softwarerasterizer/SoftwareRasterizationInstance.cpp', [
         ('    Fog::FogLut lut {};', '    m_ds.setTables(cmd);\n    Fog::FogLut lut {};'),
-        ('    m_fog.setEnable(reg.getEnableFog());', '    m_ds.flags = reg.getDsShading();\n    m_fog.setEnable(reg.getEnableFog());'),
+        ('    m_fog.setEnable(reg.getEnableFog());', '    m_ds.flags = reg.getDsShading();\n    m_ds.fogEnabled = reg.getEnableFog();\n    m_fog.setEnable(reg.getEnableFog());'),
+        ('    m_fog.setFogColor(reg.getColor());', '    m_ds.setFogColor(reg.getColor());\n    m_fog.setFogColor(reg.getColor());'),
+        ('if (m_alphaFunc.check(texEnvTexel1[3]))', 'if (texEnvTexel1[3] != 0 && m_alphaFunc.check(texEnvTexel1[3]))'),
+        ('m_fog.calculateFog(interpolatedAttributes.depthW, texEnvTexel1)', 'm_ds.fog(depthZ16, interpolatedAttributes.depthW, texEnvTexel1)'),
         ('const Vec4iColorRGBA texEnvTexel0 = m_texEnv[0].apply(interpolatedAttributes.color, texel0, interpolatedAttributes.color);', '''const auto primary = m_ds.primary(interpolatedAttributes.color);
                 const Vec4iColorRGBA texEnvTexel0 = m_ds.highlight(m_texEnv[0].apply(primary, texel0, primary), interpolatedAttributes.color);''')])
     target = dest/'lib/gl/renderer/softwarerasterizer/ZyboDsEffects.hpp'
@@ -50,4 +53,13 @@ def prepare_shading(edit, dest):
 '''),
         ('.s_primaryColor(step1_primaryColorTmp)', '.s_primaryColor(dsPrimary)'),
         ('.s_previousColor(step1_primaryColorTmp)', '.s_previousColor(dsPrimary)'),
-        ('assign step2_fragmentColor = step1_fragmentColor;', 'assign step2_fragmentColor = dsHighlight;')])
+        ('assign step2_fragmentColor = step1_fragmentColor;', 'assign step2_fragmentColor = dsHighlight;'),
+        ('            Fog #(', '            ZyboDsFog #('),
+        ('.confFogColor(confFragmentPipelineFogColor),', '''.confFogColor(confFragmentPipelineFogColor),
+                .confAlphaOnly(confFeatureEnable[11]), .confW(confFeatureEnable[12]),
+                .s_depthZ(step2_depth),'''),
+        ('''                    step2_depth,
+                    step2_keep,
+                    step2_last''', '''                    step2_depth,
+                    (step2_keep && (step2_fragmentColor[7:0] != 0)),
+                    step2_last''')])

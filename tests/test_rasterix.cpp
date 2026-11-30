@@ -167,14 +167,59 @@ int main(int argc,char **argv) {
     f->frame3d.polygons[0].attr=31u<<16;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(((out[40*256+50]>>16)&255)>240); // ordinary blue vertex component restored
-    f->frame3d.disp3dcnt|=0x80;
-    std::fill(out.begin(),out.end(),0xdeadbeef);
-    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==0);
-    for(auto p:out) assert(p==0xdeadbeef); // never silently omit enabled fog
+    // Z fog: first boundary is offset+step, so Z=16384 uses entry 15 (60/128).
+    *f=FrameSnapshot{}; triangle(*f,0,31,0,0);
+    f->frame3d.polygons[0].attr|=1u<<15; f->frame3d.disp3dcnt=128;
+    f->frame3d.fog_color=(31u<<10)|(31u<<16);
+    for(unsigned i=0;i<32;++i) f->frame3d.fog_table[i]=i*4;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    unsigned mist=out[40*256+50];
+    assert((mist&255)>=133 && (mist&255)<=137 && ((mist>>16)&255)>=117 && ((mist>>16)&255)<=121);
+    // Alpha-only mode leaves RGB untouched; fog can produce alpha zero.
+    f->frame3d.disp3dcnt|=64; f->frame3d.fog_color=0;
+    for(auto &d:f->frame3d.fog_table) d=127;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(out[40*256+50]==0x000000ff);
+    // An alpha-zero fog result still writes depth: a later blue polygon behind
+    // it cannot replace that pixel. Alpha testing happens before fog.
+    triangle(*f,2048,0,0,31);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(out[40*256+50]==0x000000ff);
+    f->frame3d.polygons[0].attr&=~(1u<<15);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(out[40*256+50]==0x1f0000ff); // per-polygon enable
+    // W fog is independent of projected Z. W=1024 -> fog depth 8192.
+    *f=FrameSnapshot{}; triangle(*f,0,31,0,0);
+    f->frame3d.polygons[0].attr|=1u<<15;
+    f->frame3d.disp3dcnt=128; f->frame3d.swap_param=2;
+    f->frame3d.fog_color=(31u<<10)|(31u<<16);
+    for(unsigned i=0;i<32;++i) f->frame3d.fog_table[i]=i*4;
+    for(unsigned i=0;i<3;++i) {
+        auto &v=f->frame3d.vertices[i]; v.x*=1024; v.y*=1024; v.w*=1024;
+    }
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    mist=out[40*256+50];
+    assert((mist&255)>=197 && (mist&255)<=201 && ((mist>>16)&255)>=53 && ((mist>>16)&255)<=57);
+    f->frame3d.fog_offset=8192;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]&255)>250 && ((out[40*256+50]>>16)&255)<3);
+    f->frame3d.disp3dcnt=0;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(out[40*256+50]==0x1f0000ff);
+    *f=FrameSnapshot{};
+    f->frame3d.clear_color=31u|(31u<<16)|(1u<<15);
+    f->frame3d.clear_depth=32767; f->frame3d.disp3dcnt=128;
+    f->frame3d.fog_color=(31u<<5)|(31u<<16);
+    for(auto &d:f->frame3d.fog_table) d=127;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(out[100]==0x1f00ff00); // rear-plane fog flag
+    f->frame3d.clear_color&=~(1u<<15);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(out[100]==0x1f0000ff);
     // Repeated render and destroy/recreate must not retain textures or stale state.
     zybo_rix_destroy(ctx); ctx=zybo_rix_create(why,sizeof(why)); assert(ctx);
     *f=FrameSnapshot{}; f->frame3d.clear_color=31u | (31u<<16);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[100] == 0x1f0000ff); zybo_rix_destroy(ctx);
-    std::puts("PASS RasterIX: alpha, texture slices, shadows, IDs, depth, mirrors, fallback, lifecycle");
+    std::puts("PASS RasterIX: alpha, textures, shadows, IDs, toon/highlight, Z/W fog, depth, mirrors, fallback, lifecycle");
 }

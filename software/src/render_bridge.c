@@ -8,6 +8,7 @@ static ZyboRasterix *ctx;
 static unsigned long rendered, fallback;
 static unsigned long geometry, clears;
 static unsigned long driving;
+static unsigned long toon_frames, fog_frames;
 static char last_reason[160];
 static void trace_frame(const FrameSnapshot *f) {
     if (!getenv("MKDS_RIX_TRACE")) return;
@@ -26,6 +27,7 @@ static void trace_frame(const FrameSnapshot *f) {
 }
 static void finish(void) {
     fprintf(stderr, "RasterIX summary: rendered=%lu geometry=%lu clears=%lu driving=%lu fallback=%lu mode=%s\n", rendered, geometry, clears, driving, fallback, zybo_rix_mode());
+    fprintf(stderr, "RasterIX effects: toon_frames=%lu fog_frames=%lu\n",toon_frames,fog_frames);
     zybo_rix_destroy(ctx); ctx = NULL;
 }
 void zybo_render_3d(const Gx3dFrame *gx, const FrameSnapshot *f, uint32_t *out) {
@@ -52,7 +54,15 @@ void zybo_render_3d(const Gx3dFrame *gx, const FrameSnapshot *f, uint32_t *out) 
         ++rendered;
         driving += !!f->driving;
         unsigned visible=0;
-        for(unsigned i=0;i<gx->polygon_count;i++) visible += !gx->polygons[i].hidden;
+        unsigned toon=0,fog=0;
+        for(unsigned i=0;i<gx->polygon_count;i++) {
+            const GxPolygon *p=&gx->polygons[i];
+            if(p->hidden) continue;
+            ++visible;
+            toon |= ((p->attr>>4)&3)==2;
+            fog |= !!((gx->disp3dcnt&128) && (p->attr&(1u<<15)));
+        }
+        toon_frames += toon; fog_frames += fog;
         if (visible) ++geometry; else ++clears;
         return;
     }

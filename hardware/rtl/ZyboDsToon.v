@@ -23,7 +23,7 @@ module ZyboDsToon (
         reg [13:0] quotient;
         begin
             scaled=red*13'd31+13'd127;
-            quotient=(scaled+14'd1+(scaled>>8))>>8;
+            quotient=({1'b0,scaled}+14'd1+({1'b0,scaled}>>8))>>8;
             index=quotient[4:0];
         end
     endfunction
@@ -36,8 +36,10 @@ module ZyboDsToon (
         reg [8:0] sum;
         begin sum={1'b0,a}+{1'b0,b}; addSat=sum[8] ? 8'hff : sum[7:0]; end
     endfunction
-    wire [23:0] color=expand(toon[index(primary[31:24])]);
-    wire [23:0] added=expand(toon[index(delayedPrimary[31:24])]);
+    wire [4:0] currentIndex=index(primary[31:24]);
+    wire [4:0] delayedIndex=index(delayedPrimary[31:24]);
+    wire [23:0] color=expand(toon[currentIndex]);
+    wire [23:0] added=expand(toon[delayedIndex]);
     assign shadedPrimary=!enable ? primary :
         {highlight ? {3{primary[31:24]}} : color, primary[7:0]};
     assign shadedColor=!(enable && highlight) ? textured :

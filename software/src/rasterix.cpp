@@ -60,7 +60,6 @@ struct ZyboRasterix {
     const char *prepare(const FrameSnapshot &f) {
         const auto &g = f.frame3d;
         if (g.polygon_count > GX_MAX_POLYGONS || g.vertex_count > GX_MAX_VERTICES) throw std::runtime_error("invalid geometry counts");
-        if (g.disp3dcnt & (1u<<7)) return "fog is not implemented";
         if (g.disp3dcnt & (1u<<5)) return "edge marking is not implemented";
         if (g.disp3dcnt & (1u<<14)) return "clear-image mode is not implemented";
         VramMap map; vram_map_build(&map, f.vramcnt);
@@ -128,11 +127,28 @@ struct ZyboRasterix {
         tables[1]=(g.fog_offset&32767)|(((g.disp3dcnt>>8)&15)<<16);
         if (!rr::RIXGL::getInstance().pipeline().fog().setDsTables(tables))
             throw std::runtime_error("DS table upload failed");
+        const unsigned fc=g.fog_color;
+        const GLfloat fogColor[4]={(fc&31)/31.0f,((fc>>5)&31)/31.0f,((fc>>10)&31)/31.0f,((fc>>16)&31)/31.0f};
+        glFogfv(GL_FOG_COLOR,fogColor);
         unsigned c = g.clear_color;
         float a = ((c >> 16) & 31) / 31.0f;
+        GLfloat clear[4]={(c&31)/31.0f,((c>>5)&31)/31.0f,((c>>10)&31)/31.0f,a};
+        if((g.disp3dcnt&128) && (c&(1u<<15))) {
+            // Uniform rear-plane fog is one clear-color calculation, not CPU
+            // rasterization. The rear-plane depth register is already 15 bits.
+            unsigned shift=(g.disp3dcnt>>8)&15, step=1024u>>std::min(shift,10u);
+            unsigned depth=g.clear_depth&32767, first=(g.fog_offset&32767)+step;
+            unsigned delta=depth>first ? depth-first:0;
+            unsigned i=std::min(31u,delta/step), next=std::min(31u,i+1), frac=i==31 ? 0:delta%step;
+            if(shift>10) { i=next=depth>(g.fog_offset&32767) ? 31:0; frac=0; }
+            unsigned d=((g.fog_table[i]&127)*(step-frac)+(g.fog_table[next]&127)*frac)/step;
+            if(d==127) d=128;
+            for(unsigned ch=(g.disp3dcnt&64) ? 3:0;ch<4;++ch)
+                clear[ch]=(clear[ch]*(128-d)+fogColor[ch]*d)/128.0f;
+        }
         glDisable(GL_SCISSOR_TEST); glDepthMask(GL_TRUE);
         glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-        glClearColor((c & 31)/31.0f, ((c >> 5)&31)/31.0f, ((c >> 10)&31)/31.0f, a);
+        glClearColor(clear[0],clear[1],clear[2],clear[3]);
         glStencilMask(0xff); glClearStencil((c>>24)&63);
         glClearDepth(((g.clear_depth&0x7fff)*2+1)/65535.0);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
@@ -142,7 +158,9 @@ struct ZyboRasterix {
             const unsigned pa=(p.attr>>16)&31, fmt=(p.teximage>>26)&7, mode=(p.attr>>4)&3;
             const unsigned id=(p.attr>>24)&63;
             rr::RIXGL::getInstance().pipeline().featureEnable().setDsShading(
-                (mode==2 ? 1:0) | ((g.disp3dcnt&2) ? 2:0));
+                (mode==2 ? 1:0) | ((g.disp3dcnt&2) ? 2:0) |
+                ((g.disp3dcnt&64) ? 4:0) | ((g.swap_param&2) ? 8:0));
+            if((g.disp3dcnt&128) && (p.attr&(1u<<15))) glEnable(GL_FOG); else glDisable(GL_FOG);
             bool trans=pa<31 || (mode!=1 && (fmt==1 || fmt==6)) || mode==3;
             if (trans != bool(translucent)) continue;
             if (trans && (g.disp3dcnt&8)) glEnable(GL_BLEND); else glDisable(GL_BLEND);
@@ -239,7 +257,10 @@ extern "C" ZyboRasterix *zybo_rix_create(char *error, unsigned capacity) {
         glMatrixMode(GL_PROJECTION); glLoadIdentity(); glMatrixMode(GL_MODELVIEW); glLoadIdentity();
         glDepthRange(0,1);
         glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDisable(GL_FOG); glDisable(GL_STENCIL_TEST);
-        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS); glEnable(GL_ALPHA_TEST); glAlphaFunc(GL_GREATER, 0);
+        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LESS);
+        // The patched pixel pipeline rejects texture holes before fog. Fog may
+        // legitimately produce alpha zero while still writing depth/stencil.
+        glDisable(GL_ALPHA_TEST);
         checkGL(); active = true; return ctx.release();
     } catch (const std::exception &e) {
         message(error, capacity, e.what());

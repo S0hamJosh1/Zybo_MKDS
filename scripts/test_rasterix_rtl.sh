@@ -11,6 +11,8 @@ fi
 "$vv" build/ds_blend.vvp
 "${iv[@]}" -g2012 -s tb_ds_toon -o build/ds_toon.vvp hardware/rtl/ZyboDsToon.v tests/tb_ds_toon.v
 "$vv" build/ds_toon.vvp
+"${iv[@]}" -g2012 -s tb_ds_fog -o build/ds_fog.vvp hardware/rtl/ZyboDsFog.v tests/tb_ds_fog.v
+"$vv" build/ds_fog.vvp
 stage=$(cat build/linux-stage-path.txt)
 rix="$stage/third_party/RasterIX/rtl/RasterIX"
 patched="$stage/build/prepared/RasterIX/rtl/RasterIX"

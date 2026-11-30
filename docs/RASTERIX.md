@@ -35,10 +35,27 @@ Toon lookup runs on interpolated primary red before texture modulation. Highligh
 uses primary red as gray intensity and adds the selected toon color afterwards,
 with saturation. Alpha is preserved. Both model and RTL implement this using
 feature bits 9/10 and a 64-word table upload on the existing fog command stream.
-The even words hold RGB555 in bits 22:8; bits 6:0 and odd words are reserved for
-DS fog. This is a one-TMU project extension, not a generic OpenGL shader API.
+The even words hold RGB555 in bits 22:8 and fog density in bits 6:0. Word 1 holds
+fog offset in bits 14:0 and shift in bits 19:16. This is a one-TMU project
+extension, not a generic OpenGL shader API.
 
-Wireframe, equal-depth, enabled fog/edge marking/clear-image modes,
+Fog supports the 32-entry density table, offset/shift, Z or W distance, per-polygon
+enable, alpha-only mode and uniform rear-plane fog. First boundary is offset plus
+step; shifts 11..15 select only the endpoints. Density 127 maps to 128. Texture
+holes are rejected before fog, so fog cannot fill them; a fogged alpha-zero pixel
+still writes depth. W distance uses an integer reciprocal of RasterIX's
+interpolated inverse-W, with backpressure for 40 cycles. Z fog accepts one pixel
+per clock. These are pipeline capabilities, not measured board performance.
+
+**Fog is currently applied per fragment before blending**, as in the port's GL
+backend. The DS instead fogs the completed framebuffer using retained depth and
+an accumulated fog flag. Mixed translucent overlaps, shadow/fog interaction and
+the near-boundary DS alpha glitch therefore are not exact. W-buffer depth tests
+still use the existing Z approximation. Correct final framebuffer fog needs a
+separate pass and stored fog metadata; it is not silently provided by this stage.
+Table semantics reference: [GBATEK](https://mgba-emu.github.io/gbatek/#400035ch---fog_offset---fog-depth-offset-w).
+
+Wireframe, equal-depth, enabled edge marking/clear-image modes,
 and over-limit textures cause whole-frame software fallback *before* submission.
 No partially rendered frame is presented. This follows the existing software
 reference's approximate Z-buffer behavior, not exact DS rasterization: W-buffer
@@ -129,4 +146,4 @@ race frame that previously crashed the large-texture uploader.
 
 This is one scripted race segment, not all courses/items or a completed race,
 and provides no FPGA performance measurement. W-buffer and anti-aliasing remain
-approximations; fog and the other unsupported modes above need future work.
+approximations; final-framebuffer fog and the unsupported modes above need future work.
