@@ -12,10 +12,20 @@ binary=mkds-zybo
 if grep -qx 'ZYBO_HEADLESS:BOOL=ON' "$build/CMakeCache.txt"; then binary=mkds-headless; fi
 destination="$output/$variant/$binary"
 mkdir -p "$destination"
-cp "$build/mkds-upstream/$binary" "$build/zybo_diagnostics" "$destination/"
+publish() {
+    # QEMU can mmap a binary without Linux's native ETXTBSY protection. Never
+    # truncate an export that a long-running test may still have mapped.
+    local source=$1 name=$2 temporary
+    temporary=$(mktemp "$destination/.$name.XXXXXX")
+    cp "$source" "$temporary"
+    chmod 755 "$temporary"
+    mv -f "$temporary" "$destination/$name"
+}
+publish "$build/mkds-upstream/$binary" "$binary"
+publish "$build/zybo_diagnostics" zybo_diagnostics
 files=("$binary" zybo_diagnostics)
 if test "$variant" != reference; then
-    cp "$build/zybo_rix_smoke" "$destination/"
+    publish "$build/zybo_rix_smoke" zybo_rix_smoke
     files+=(zybo_rix_smoke)
 fi
 grep -E '^(ZYBO_|MKDS_REGION:)' "$build/CMakeCache.txt" > "$destination/build-options.txt"

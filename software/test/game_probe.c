@@ -50,6 +50,10 @@ static int test_enabled(void) {
 }
 void zybo_test_race_tick(void) {
     if(!test_enabled() || !gRaceSetup || !gRaceProgress || !gKarts) return;
+    // Menus reuse the race scene for award/demo/replay cameras. Leave their
+    // existing controllers untouched; this harness drives actual races only.
+    if(gRaceSetup->mRaceKind==RACE_KIND_DEMO || gRaceSetup->mRaceKind==RACE_KIND_REPLAY ||
+       gRaceSetup->mRaceKind==RACE_KIND_AWARD || gRaceSetup->mRaceKind==RACE_KIND_STAFF_ROLL) return;
     unsigned frame=GetRaceUpdateFrames();
     if(!run || frame<last_frame) {
         ++run; ai_started=0; last_lap=last_status=-1;
