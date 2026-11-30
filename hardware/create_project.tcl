@@ -23,6 +23,9 @@ set_property board_part [lindex [lsort -dictionary $boards] end] [current_projec
 set_property target_language Verilog [current_project]
 set_property simulator_language Mixed [current_project]
 set rix [file join $root third_party RasterIX rtl]
+if {![file exists [file join $root build prepared RasterIX rtl RasterIX RasterIXCoreEF.v]]} {
+    error "Run python scripts/prepare_rasterix.py first; the DS RGBA hardware patches are required."
+}
 # Preserve the reviewed upstream source list; resolve each path relative to its original synth directory.
 set fh [open [file join $rix top Xilinx ArtyZ7-20 build.tcl] r]
 set upstream [read $fh]
@@ -32,11 +35,13 @@ foreach line [split $upstream \n] {
         set src [file normalize [file join $rix top Xilinx ArtyZ7-20 synth $path]]
         if {![file exists $src]} {error "Missing RTL source: $src"}
         if {[file tail $src] eq "Dvi.v"} {continue}
+        set patched [file join $root build prepared RasterIX rtl RasterIX [file tail $src]]
+        if {[file exists $patched]} {set src $patched}
         add_files -norecurse $src
     }
 }
 add_files -norecurse [glob [file join $root hardware rtl *.v]]
-set_property include_dirs [list [file join $rix RasterIX] [file join $rix 3rdParty core_dvi_framebuffer src_v]] [current_fileset]
+set_property include_dirs [list [file join $root build prepared RasterIX rtl RasterIX] [file join $rix RasterIX] [file join $rix 3rdParty core_dvi_framebuffer src_v]] [current_fileset]
 add_files -fileset constrs_1 -norecurse [file join $root hardware zybo_z7_10.xdc]
 update_compile_order -fileset sources_1
 source [file join $root hardware block_design.tcl]

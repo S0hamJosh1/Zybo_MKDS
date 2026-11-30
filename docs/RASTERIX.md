@@ -13,12 +13,17 @@ Textures are decoded from each snapshot's VRAM and palette using the upstream
 decoder, then uploaded as RGB5_A1. Mirrors double the corresponding dimension;
 the expanded texture must fit the configured 256x256 TMU limit.
 
-RGB565 has no alpha. Two offscreen passes produce color and binary coverage;
-readback reconstructs RGB888 + DS alpha 0/31. Black visible geometry remains
-visible because coverage is independent of RGB. This is a correctness-first
-path, with two readbacks and fresh texture uploads per supported frame.
+The prepared EF core now stores RGBA8888 offscreen, with one readback. HDMI
+scanout remains RGB565. The matching DS blender preserves source RGB over an
+empty destination, blends RGB using five-bit alpha weights, and keeps max alpha.
+Rebuild **both hardware and software**; the upstream RGB565 bitstream is incompatible.
 
-Fractional polygon/texture alpha, wireframe, equal-depth, toon/shadow polygons,
+Fractional textures use one binary RGB5_A1 mask per occupied alpha level, with
+polygon alpha applied to each draw. This retains all 32 original alpha levels
+without reducing RGB precision or rasterizing pixels on the CPU. Extra texture
+uploads and draws are a performance tradeoff requiring board measurement.
+
+Wireframe, equal-depth, toon/shadow polygons,
 and over-limit textures cause whole-frame software fallback *before* submission.
 No partially rendered frame is presented. This follows the existing software
 reference's approximate Z-buffer behavior, not exact DS rasterization: W-buffer,
@@ -46,10 +51,17 @@ stop execution rather than quietly pretending to have accelerated the game.
 The headless runner only renders dumps and display-capture frames, so these
 counts are render calls, not every simulated game frame.
 
+`MKDS_RIX_TRACE=1` logs effects per rendered snapshot. `MKDS_RIX_STRICT=1`
+rejects any fallback; `MKDS_RIX_STRICT=driving` rejects it while the player drives.
+These checks do not turn the model into FPGA hardware.
+
 Run `bash scripts/test_rasterix_model.sh` after creating a Linux staging build.
 It tests clear transparency, triangle orientation, depth occlusion, RGB/coverage
 agreement, texture holes, mirroring, viewport placement, untouched fallback
 output, and context reuse. It does not validate RTL or hardware DMA.
+It also checks fractional clear/polygon alpha and every A5I3 alpha value.
+`bash scripts/test_rasterix_rtl.sh` independently simulates the matching blender
+over every source/destination alpha pair, randomized RGB, and CE stalls.
 
 ## Pinned upstream adaptations
 

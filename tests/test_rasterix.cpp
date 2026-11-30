@@ -40,7 +40,20 @@ int main() {
     triangle(*f,-2048,0,31,0); triangle(*f,2048,0,0,31);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(((out[40*256+50]>>8)&255)>240); // near green occludes far blue
-    f->frame3d.polygons[0].attr=15u<<16;
+    *f=FrameSnapshot{}; triangle(*f,0,31,0,0);
+    f->frame3d.polygons[0].attr=15u<<16; f->frame3d.disp3dcnt=8;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]>>24)==15 && (out[40*256+50]&255)>240);
+    // Transparent destination preserves source RGB, then alpha=max on overlap.
+    f->frame3d.clear_color=(31u<<10)|(31u<<16);
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    unsigned blended=out[40*256+50];
+    assert((blended>>24)==31 && (blended&255)>=120 && (blended&255)<=130);
+    assert(((blended>>16)&255)>=120 && ((blended>>16)&255)<=130);
+    f->frame3d.clear_color=7u<<16;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[150*256+50]>>24)==7 && (out[40*256+50]>>24)==15);
+    f->frame3d.polygons[0].attr=0; // wireframe is still unsupported
     std::fill(out.begin(),out.end(),0xdeadbeef);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==0);
     for(auto p:out) assert(p==0xdeadbeef); // fallback never returns a partial frame
@@ -53,7 +66,7 @@ int main() {
     assert((out[40*256+50]>>24)==31 && (out[40*256+50]&255)>240);
     for(unsigned i=0;i<3;i++) f->frame3d.vertices[i].s=6*16;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
-    assert(out[40*256+50]>>24==0); // texture hole survives RGB565 via coverage pass
+    assert(out[40*256+50]>>24==0); // texture hole survives RGBA readback
     p.teximage |= (1u<<16)|(1u<<18); // mirror S and repeat; texel 14 maps to texel 1
     for(unsigned i=0;i<3;i++) f->frame3d.vertices[i].s=14*16;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
@@ -66,6 +79,17 @@ int main() {
     p.viewport[0]=128; p.viewport[2]=255;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[40*256+50]>>24==0 && out[40*256+155]>>24==31);
+    // A5I3: verify every original five-bit alpha survives the 16-bit TMU.
+    *f=FrameSnapshot{}; triangle(*f,0,31,31,31);
+    f->frame3d.disp3dcnt=9; f->vramcnt[0]=0x83; f->vramcnt[4]=0x83;
+    f->vram[0x80000]=31; // palette index zero = red
+    f->frame3d.polygons[0].teximage=6u<<26;
+    for(unsigned a=0;a<32;++a) {
+        std::fill(f->vram,f->vram+64,uint8_t(a<<3));
+        assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+        assert((out[40*256+50]>>24)==a);
+        if(a) assert((out[40*256+50]&255)>240);
+    }
     // Repeated render and destroy/recreate must not retain textures or stale state.
     zybo_rix_destroy(ctx); ctx=zybo_rix_create(why,sizeof(why)); assert(ctx);
     *f=FrameSnapshot{}; f->frame3d.clear_color=31u | (31u<<16);

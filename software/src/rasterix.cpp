@@ -31,7 +31,8 @@ void checkGL() {
 struct Texture {
     uint32_t key, palette;
     unsigned w, h;
-    GLuint color = 0, coverage = 0;
+    std::array<GLuint,32> layers{};
+    uint32_t alphas = 0;
     std::vector<uint32_t> pixels;
 };
 }
@@ -48,24 +49,21 @@ struct ZyboRasterix {
 #endif
     std::vector<Texture> textures;
     std::array<int, GX_MAX_POLYGONS> textureIndex{};
-    std::array<uint16_t, N> color{}, coverage{};
+    std::array<uint32_t, N> color{};
     bool faulted = false;
     void releaseTextures() {
         for (auto &t : textures) {
-            if (t.color) glDeleteTextures(1, &t.color);
-            if (t.coverage) glDeleteTextures(1, &t.coverage);
+            for (auto id:t.layers) if (id) glDeleteTextures(1, &id);
         }
         textures.clear();
     }
     const char *prepare(const FrameSnapshot &f) {
         const auto &g = f.frame3d;
         if (g.polygon_count > GX_MAX_POLYGONS || g.vertex_count > GX_MAX_VERTICES) throw std::runtime_error("invalid geometry counts");
-        unsigned ca = (g.clear_color >> 16) & 31;
-        if (ca && ca != 31) return "translucent clear";
         // First milestone follows the software reference's Z-buffer path.
         // Effects beyond opaque/cutout geometry remain on that reference path.
         VramMap map; vram_map_build(&map, f.vramcnt);
-        unsigned bytes = 0;
+        unsigned bytes = 0, images = 0;
         for (unsigned i = 0; i < g.polygon_count; ++i) {
             const auto &p = g.polygons[i]; textureIndex[i] = -1;
             if (p.hidden) continue;
@@ -73,12 +71,10 @@ struct ZyboRasterix {
                 throw std::runtime_error("invalid polygon indices");
             if (p.viewport[0] > p.viewport[2] || p.viewport[1] > p.viewport[3] || p.viewport[3] > 191)
                 return "unsupported viewport";
-            if (((p.attr >> 16) & 31) != 31) return "translucent or wireframe polygon";
+            if (((p.attr >> 16) & 31) == 0) return "wireframe polygon";
             if (((p.attr >> 4) & 3) > 1) return "toon or shadow polygon";
             if (p.attr & (1u << 14)) return "equal-depth polygon";
             if (!(g.disp3dcnt & 1) || !((p.teximage >> 26) & 7)) continue;
-            unsigned fmt = (p.teximage >> 26) & 7;
-            if (fmt == 1 || fmt == 6) return "fractional-alpha texture";
             unsigned w = TEX_WIDTH(p.teximage), h = TEX_HEIGHT(p.teximage);
             bool mirrorS = (p.teximage & (1u<<16)) && (p.teximage & (1u<<18));
             bool mirrorT = (p.teximage & (1u<<17)) && (p.teximage & (1u<<19));
@@ -89,11 +85,13 @@ struct ZyboRasterix {
             auto it = std::find_if(textures.begin(), textures.end(), [&](const Texture &t) { return t.key == key && t.palette == p.pltt; });
             if (it == textures.end()) {
                 constexpr unsigned page = rr::RenderConfig::TEXTURE_PAGE_SIZE;
-                unsigned allocation = 2*((ew*eh*2+page-1)/page)*page;
-                if (textures.size() >= 240 || bytes + allocation > rr::RenderConfig::NUMBER_OF_TEXTURE_PAGES*page) return "texture capacity";
-                Texture t{key, p.pltt, w, h, 0, 0, std::vector<uint32_t>(w*h)};
+                Texture t{key, p.pltt, w, h, {}, 0, std::vector<uint32_t>(w*h)};
                 if (!tex_decode(&map, f.vram, p.teximage, p.pltt, t.pixels.data())) return "texture decode failure";
-                for (uint32_t px : t.pixels) if ((px >> 24) != 0 && (px >> 24) != 31) return "fractional decoded alpha";
+                for (uint32_t px : t.pixels) t.alphas |= 1u << (px>>24);
+                unsigned layers=0; for(unsigned a=0;a<32;++a) layers += (t.alphas>>a)&1;
+                unsigned allocation = layers*((ew*eh*2+page-1)/page)*page;
+                images += layers;
+                if (images >= rr::RenderConfig::NUMBER_OF_TEXTURES || bytes + allocation > rr::RenderConfig::NUMBER_OF_TEXTURE_PAGES*page) return "texture capacity";
                 if (mirrorS || mirrorT) {
                     std::vector<uint32_t> expanded(ew*eh);
                     for(unsigned y=0;y<eh;++y) for(unsigned x=0;x<ew;++x)
@@ -106,15 +104,14 @@ struct ZyboRasterix {
         }
         return nullptr;
     }
-    void upload(Texture &t, bool mask) {
-        GLuint &id = mask ? t.coverage : t.color;
+    void upload(Texture &t, unsigned alpha) {
+        GLuint &id = t.layers[alpha];
         glGenTextures(1, &id); glBindTexture(GL_TEXTURE_2D, id);
         std::vector<uint16_t> data(t.pixels.size());
         for (unsigned i = 0; i < data.size(); ++i) {
             uint32_t p = t.pixels[i];
-            data[i] = mask ? static_cast<uint16_t>(0xfffe | ((p >> 24) != 0)) :
-                static_cast<uint16_t>(((p & 255) >> 3) << 11 | (((p >> 8) & 255) >> 3) << 6 |
-                                      (((p >> 16) & 255) >> 3) << 1 | ((p >> 24) != 0));
+            data[i] = static_cast<uint16_t>(((p & 255) >> 3) << 11 | (((p >> 8) & 255) >> 3) << 6 |
+                                      (((p >> 16) & 255) >> 3) << 1 | ((p >> 24) == alpha));
         }
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB5_A1, t.w, t.h, 0, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1, data.data());
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -124,36 +121,61 @@ struct ZyboRasterix {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, (t.key & (1u<<17)) ? GL_REPEAT : GL_CLAMP_TO_EDGE);
         checkGL();
     }
-    void pass(const FrameSnapshot &f, bool mask, std::array<uint16_t,N> &pixels) {
+    void pass(const FrameSnapshot &f) {
         auto &g = f.frame3d;
         unsigned c = g.clear_color;
         float a = ((c >> 16) & 31) / 31.0f;
         glDisable(GL_SCISSOR_TEST); glDepthMask(GL_TRUE);
-        glClearColor(mask ? a : (c & 31)/31.0f, mask ? a : ((c >> 5)&31)/31.0f,
-                     mask ? a : ((c >> 10)&31)/31.0f, 1);
+        glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
+        glClearColor((c & 31)/31.0f, ((c >> 5)&31)/31.0f, ((c >> 10)&31)/31.0f, a);
         glClearDepth(1); glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        for (unsigned i = 0; i < g.polygon_count; ++i) {
+        for (unsigned translucent=0;translucent<2;++translucent) for (unsigned i = 0; i < g.polygon_count; ++i) {
             const auto &p = g.polygons[i]; if (p.hidden) continue;
+            const unsigned pa=(p.attr>>16)&31, fmt=(p.teximage>>26)&7, mode=(p.attr>>4)&3;
+            bool trans=pa<31 || fmt==1 || fmt==6;
+            if (trans != bool(translucent)) continue;
+            if (trans && (g.disp3dcnt&8)) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+            glDepthMask(!trans || (p.attr&(1u<<11)) ? GL_TRUE:GL_FALSE);
             glViewport(p.viewport[0], p.viewport[1], p.viewport[2]-p.viewport[0]+1, p.viewport[3]-p.viewport[1]+1);
             const Texture *t = textureIndex[i] < 0 ? nullptr : &textures[textureIndex[i]];
+            // Alpha slices retain all 32 DS alpha levels and RGB555 on a 16-bit
+            // TMU. Each texel belongs to exactly one slice; FPGA alpha testing
+            // discards the others. This costs extra draws, not CPU rasterization.
+            for(unsigned ta=t ? 0:31;ta<32;++ta) {
+            if(t && (!(t->alphas&(1u<<ta)) || (ta==0 && mode!=1))) continue;
+            unsigned alpha=mode==1 ? pa : (((ta+1)*(pa+1)-1)>>5);
+            if(!alpha || ((g.disp3dcnt&4) && alpha<=g.alpha_ref)) continue;
             if (t) {
-                glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D, mask ? t->coverage : t->color);
-                // Binary-alpha decal pixels replace RGB; the alpha test still clips holes.
-                glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, !mask && ((p.attr >> 4)&3)==1 ? GL_REPLACE : GL_MODULATE);
+                glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D,t->layers[ta]);
+                glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+                if(mode==1) {
+                    const GLfloat constant[4]={0,0,0,ta/31.0f};
+                    glTexEnvfv(GL_TEXTURE_ENV,GL_TEXTURE_ENV_COLOR,constant);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_COMBINE);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_COMBINE_RGB,GL_INTERPOLATE);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_SOURCE0_RGB,GL_TEXTURE);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_SOURCE1_RGB,GL_PRIMARY_COLOR);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_SOURCE2_RGB,GL_CONSTANT);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_OPERAND2_RGB,GL_SRC_ALPHA);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_COMBINE_ALPHA,GL_MODULATE);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_SOURCE0_ALPHA,GL_TEXTURE);
+                    glTexEnvi(GL_TEXTURE_ENV,GL_SOURCE1_ALPHA,GL_PRIMARY_COLOR);
+                }
             } else glDisable(GL_TEXTURE_2D);
             glBegin(GL_TRIANGLE_FAN);
             for (unsigned k = 0; k < p.count; ++k) {
                 const auto &v = g.vertices[p.first+k];
-                glColor4f(mask ? 1 : v.r/31.0f, mask ? 1 : v.g/31.0f, mask ? 1 : v.b/31.0f, 1);
+                glColor4f(v.r/31.0f, v.g/31.0f, v.b/31.0f, alpha/31.0f);
                 if (t) glTexCoord2f(v.s/(16.0f*t->w), v.t/(16.0f*t->h));
                 glVertex4f(v.x/4096.0f, v.y/4096.0f, v.z/4096.0f, v.w/4096.0f);
             }
             glEnd();
+            }
         }
         checkGL();
         // This emits commit + fence, uploads, and reads without HDMI buffer swapping.
         if (!rr::RIXGL::getInstance().pipeline().readBackColorBuffer(
-                {reinterpret_cast<uint8_t *>(pixels.data()), pixels.size()*2}))
+                {reinterpret_cast<uint8_t *>(color.data()), color.size()*4}))
             throw std::runtime_error("RasterIX framebuffer readback failed");
         device.blockUntilDeviceIsIdle();
     }
@@ -198,14 +220,12 @@ extern "C" int zybo_rix_render(ZyboRasterix *ctx, const FrameSnapshot *f, uint32
     try {
         ctx->releaseTextures();
         if (const char *why = ctx->prepare(*f)) { message(reason, capacity, why); ctx->releaseTextures(); return 0; }
-        for (auto &t : ctx->textures) { ctx->upload(t, false); ctx->upload(t, true); }
-        ctx->pass(*f, false, ctx->color); ctx->pass(*f, true, ctx->coverage);
+        for (auto &t : ctx->textures) for(unsigned a=0;a<32;++a) if(t.alphas&(1u<<a)) ctx->upload(t,a);
+        ctx->pass(*f);
         for (unsigned i = 0; i < N; ++i) {
-            uint16_t c = ctx->color[i];
-            unsigned r = c >> 11, g = (c >> 5)&63, b = c&31;
-            out[i] = ((r<<3)|(r>>2)) | ((g<<2)|(g>>4))<<8 | ((b<<3)|(b>>2))<<16 |
-                     (ctx->coverage[i] ? 31u : 0u)<<24;
+            uint32_t c = ctx->color[i];
+            out[i] = (c>>24) | ((c>>16)&255)<<8 | ((c>>8)&255)<<16 | (((c&255)*31+127)/255)<<24;
         }
-        message(reason, capacity, "opaque/cutout frame"); return 1;
+        message(reason, capacity, "RasterIX frame"); return 1;
     } catch (const std::exception &e) { ctx->faulted = true; message(reason, capacity, e.what()); return -1; }
 }

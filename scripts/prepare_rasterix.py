@@ -2,6 +2,7 @@
 from pathlib import Path
 import shutil
 from prepare_port import replace_once
+from rasterix_effects import prepare_effects
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -59,6 +60,7 @@ def main():
     (dest / modelpath).write_text(model, newline="\n")
     (dest / texpath).write_text(tex, newline="\n")
     (dest / attrpath).write_text(attr, newline="\n")
+    prepare_effects(source, dest)
     print(f"Prepared offscreen RasterIX at {dest}")
 
 if __name__ == "__main__": main()
