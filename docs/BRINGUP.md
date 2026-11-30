@@ -25,7 +25,8 @@ milestone is ready for a complete game demo.
 8. Validate the ROM region with `scripts/check_rom.py --region usa`. The prepared
    build defaults to the supplied USA dump; use the same region for both commands.
 9. Run the DMA build of `zybo_rix_smoke` before loading the game. It checks
-   fractional alpha, shadows, polygon IDs, depth, and large mirrored textures.
+   fractional alpha, shadows, polygon IDs, depth, large mirrored textures,
+   interpolated toon bands, textured highlights, and final framebuffer fog.
    Follow `linux/RASTERIX_DMA.md`, then run the game with `MKDS_RASTERIX=1` and
    `MKDS_RIX_STRICT=driving`. Capture logs and timings; an offline model pass
    does not establish FPGA correctness or playable speed.

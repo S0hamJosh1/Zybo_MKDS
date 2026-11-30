@@ -18,8 +18,9 @@ disabled. Do not unload the module or reprogram the FPGA while the app runs.
 
 1. Run `python scripts/prepare_rasterix.py`, recreate/validate the Vivado design
    and export its XSA first. Rebuild from the same revision as the application:
-   the DS RGBA8888/eight-bit-stencil commands are incompatible with older
-   RGB565-only bitstreams. The ioctl transport version does not detect this.
+   DS RGBA8888 and 32-bit stencil/fog metadata are incompatible with older
+   RGB565 or eight-bit-stencil bitstreams. The ioctl transport version does not
+   detect this; use hardware and software from the same revision.
 2. In the matching PetaLinux project, copy `recipes-modules/zybo-rix-dma` into
    `project-spec/meta-user/recipes-modules/`. Merge `system-user.dtsi` into the
    project's device tree. Confirm the generated DMA label is `axi_dma_0`.
@@ -49,8 +50,9 @@ bash scripts/resume_linux_build.sh -DZYBO_HEADLESS=OFF -DMKDS_REGION=usa \
 
 The binary `zybo_rix_smoke` submits synthetic triangles and a generated texture,
 reads back RGBA, and checks all 32 texture-alpha values, fractional blending,
-shadow masks, polygon IDs, depth, texture holes, large mirrored textures, and
-context reuse. Run it on the board as root before the game.
+shadow masks, polygon IDs, depth, texture holes, large mirrored textures,
+interpolated toon bands, textured highlights, Z/W fog, retained fog depth and
+translucent fog flags. Run it on the board as root before the game.
 The first line MUST say `RasterIX FPGA via DMA proxy`; a model test passing does
 not prove any FPGA activity. Expected final line starts `PASS RasterIX`.
 Staged board exports are in `artifacts/software/rasterix-dma/mkds-zybo/` with

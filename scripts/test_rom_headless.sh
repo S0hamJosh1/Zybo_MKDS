@@ -21,7 +21,7 @@ if test "${MKDS_RASTERIX:-0}" = 1; then
 fi
 mkdir -p "$root/artifacts/headless-$region"
 out=$(mktemp -d "$root/artifacts/headless-$region/run.XXXXXX")
-printf '%s\n' "$out" > "$root/build/last-headless-run.txt"
+printf '%s\n' "$out" > "${MKDS_TEST_MARKER:-$root/build/last-headless-run.txt}"
 printf '%q ' "$@" > "$out/input-arguments.txt"
 printf '\nframes=%s region=%s\n' "$frames" "$region" >> "$out/input-arguments.txt"
 printf 'MKDS_RASTERIX=%s\n' "${MKDS_RASTERIX:-0}" >> "$out/input-arguments.txt"

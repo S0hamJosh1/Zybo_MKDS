@@ -88,8 +88,8 @@ not FPGA logic. `OFF` selects DMA transport for the board. Leave `MKDS_RASTERIX`
 unset for the original software reference. Logs identify the selected backend,
 fallback reasons, and rendered/fallback counts. Initialization/transport errors
 stop execution rather than quietly pretending to have accelerated the game.
-The headless runner only renders dumps and display-capture frames, so these
-counts are render calls, not every simulated game frame.
+By default the headless runner renders dumps and display-capture frames.
+The strict regressions set `MKDS_EVERY=1` to render every snapshot.
 
 `MKDS_RIX_TRACE=1` logs effects per rendered snapshot. `MKDS_RIX_STRICT=1`
 rejects any fallback; `MKDS_RIX_STRICT=driving` rejects it while the player drives.
@@ -97,6 +97,10 @@ These checks do not turn the model into FPGA hardware.
 `bash scripts/test_rasterix_driving.sh /path/to/US.nds` enables `MKDS_EVERY=1`
 and verifies 4,501 rendered snapshots, at least 1,000 driving snapshots, and zero
 fallback. PNGs remain sampled every 100 frames. Allow several minutes under QEMU.
+`bash scripts/test_rasterix_reentry.sh /path/to/US.nds` tests race quit/re-entry
+and fog-enabled driving. `bash scripts/test_rasterix_save_reload.sh /path/to/US.nds
+/path/to/test.sav` reopens a private copy of an existing save. Both test every
+snapshot and verify zero fallback; allow up to 30 minutes on slower hosts.
 `MKDS_RIX_CAPTURE=/private/path/frame.snapshot` saves the latest raw snapshot for
 `zybo_rix_smoke frame.snapshot` replay. Snapshots contain game assets; keep them
 private and out of Git. The format is a debugging ABI, not a portable save format.
@@ -105,11 +109,13 @@ Run `bash scripts/test_rasterix_model.sh` after creating a Linux staging build.
 It tests clear transparency, triangle orientation, depth occlusion, RGB/coverage
 agreement, texture holes, mirroring, viewport placement, untouched fallback
 output, and context reuse. It does not validate RTL or hardware DMA.
-It also checks fractional clear/polygon alpha and every A5I3 alpha value.
+It also checks fractional clear/polygon alpha, every A5I3 alpha value, interpolated
+toon bands, textured highlights, and final fog ordering with translucent overlap.
 `bash scripts/test_rasterix_rtl.sh` independently simulates the matching blender
 over every source/destination alpha pair, randomized RGB, and CE stalls.
 It also simulates the modified fragment pipeline's IDs, shadow writes, alpha
-rejection and backpressure. `python scripts/check_rasterix_elaboration.py` uses
+rejection and backpressure, plus fog lookup/reciprocal math, retained metadata,
+and consecutive final-pass fragments. `python scripts/check_rasterix_elaboration.py` uses
 Verilator 5.026 or newer (optional `VERILATOR=/path/to/verilator`) to elaborate the
 complete EF wrapper at the board's parameters. Upstream warnings remain in
 `build/rasterix-elaboration.log`; this is not a clean lint or Vivado timing pass.
@@ -125,8 +131,12 @@ complete EF wrapper at the board's parameters. Upstream warnings remain in
   host memory. Hardware commands retain their physical addresses.
 - Model texture sampling treats S and T wrapping independently and initializes
   disabled texture attributes instead of reading indeterminate values.
-- RGBA framebuffer, DS blend, eight-bit masked stencil, and larger texture upload
+- RGBA framebuffer, DS blend, masked stencil, and larger texture upload
   support are paired in `scripts/rasterix_effects.py` and `hardware/rtl/ZyboDsBlend.v`.
+- `scripts/rasterix_shading.py` adds toon/table commands; `rasterix_postfog.py`
+  adds retained fog metadata and generates the final-pass wrapper from the
+  upstream fragment interface. Matching model logic lives in `ZyboDsEffects.hpp`.
+  `ZyboDsToon.v` and `ZyboDsFog.v` implement the lookup and fog arithmetic.
 - The command parser drains fragments and outstanding AXI writes between
   triangles. The EF memory path has no read-after-write hazard protection;
   retaining the upstream overlapping-triangle fast path would corrupt blending.
@@ -146,12 +156,21 @@ unverified. Do not substitute the upstream example DMA-proxy driver.
 
 ## US game evidence
 
-The final strict ARM/QEMU regression rendered **every snapshot**, not just dumps:
+The baseline strict ARM/QEMU regression rendered **every snapshot**, not just dumps:
 4,501 total, 2,009 geometry, 2,492 clears, and **1,032 driving snapshots with zero
 fallback**. Driving screenshots show the race, translucent smoke, track textures,
 and the 2D HUD. AddressSanitizer also passes the synthetic suite and the captured
 race frame that previously crashed the large-texture uploader.
 
-This is one scripted race segment, not all courses/items or a completed race,
-and provides no FPGA performance measurement. W-buffer and anti-aliasing remain
+The expanded final-fog regression (`scripts/test_rasterix_reentry.sh`) rendered
+**7,801 snapshots**: 3,815 geometry, 3,986 clears, 1,645 driving and **1,304 with
+fog enabled**, zero fallback. It enters Figure-8 Circuit, pauses/quits, returns
+to selection and enters Desert Hills. A second run (`test_rasterix_save_reload.sh`)
+loads a copy of a previous save and renders **3,601 snapshots**, including 1,116
+driving, zero fallback. Both preserve private ROM/save/image artifacts outside Git.
+
+Toon-frame counters were zero in both game runs. Toon validation therefore comes
+from synthetic interpolated-band and textured-highlight tests, not claimed game
+coverage. These are scripted race segments, not all courses/items or completed
+races, and provide no FPGA performance measurement. W-buffer and anti-aliasing remain
 approximations; the unsupported modes above need future work.

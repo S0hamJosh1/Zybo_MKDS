@@ -21,10 +21,12 @@ board-validated FPGA port yet**.
 **Not yet verified:** Vivado project creation, IP validation, synthesis, FPGA
 resource fit, timing closure, or board booting. The US game cross-build and a
 3,600-frame native ARM run through menus into a race passed under QEMU user mode.
-The optional offscreen RasterIX path now preserves fractional alpha and renders
-shadow effects. The strict scripted regression rendered every snapshot:
-**4,501 total, including 1,032 driving snapshots, with zero fallback**. Model
-tests, fragment RTL simulations and full-core elaboration also pass. See
+The optional offscreen RasterIX path preserves fractional alpha and supports
+shadows, toon/highlight shading and final framebuffer fog. Strict ARM/QEMU model
+tests rendered **7,801 snapshots across race quit/re-entry**, including **1,304
+fog-enabled snapshots**, and **3,601 snapshots after save reload**, with zero
+fallback. Toon is covered by synthetic tests; these game runs did not use it.
+Model tests, fragment RTL simulations and full-core elaboration also pass. See
 [RasterIX validation and remaining limits](docs/RASTERIX.md). Audio and
 complete Linux image packaging are pending. See [status](docs/STATUS.md).
 

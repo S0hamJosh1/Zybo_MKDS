@@ -1,6 +1,7 @@
 #include "zybo_rasterix.h"
 #include "gpu2d.h"
 #include "renderer/registers/StencilReg.hpp"
+#include "renderer/registers/FeatureEnableReg.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -25,6 +26,9 @@ static void triangle(FrameSnapshot &f, int z, unsigned r, unsigned g, unsigned b
     }
 }
 int main(int argc,char **argv) {
+    static_assert(sizeof(rr::FeatureEnableReg)==4, "DS feature command must stay one word");
+    rr::FeatureEnableReg features; assert(features.serialize()==0);
+    features.setDsShading(63); assert(features.serialize()==0x7e00 && features.getDsShading()==63);
     static_assert(sizeof(rr::StencilReg)==4, "DS stencil command must stay one word");
     rr::StencilReg stencilReg;
     stencilReg.setTestFunc(rr::TestFunc::EQUAL); stencilReg.setMask(0xbf);
@@ -36,6 +40,8 @@ int main(int argc,char **argv) {
     std::printf("Testing %s\n",zybo_rix_mode());
     char why[160]; auto *ctx=zybo_rix_create(why,sizeof(why));
     if (!ctx) { std::fprintf(stderr,"%s\n",why); return 1; }
+    // Clear this heap object in place below. Aggregate assignment temporaries
+    // made Clang's ARM Debug main reserve 28 MB of stack before it could run.
     auto f=std::make_unique<FrameSnapshot>(); std::vector<uint32_t> out(256*192), ref(out.size());
     if(argc==2) {
         FILE *file=std::fopen(argv[1],"rb"); assert(file);
@@ -58,7 +64,7 @@ int main(int argc,char **argv) {
     triangle(*f,-2048,0,31,0); triangle(*f,2048,0,0,31);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(((out[40*256+50]>>8)&255)>240); // near green occludes far blue
-    *f=FrameSnapshot{}; triangle(*f,0,31,0,0);
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,31,0,0);
     f->frame3d.polygons[0].attr=15u<<16; f->frame3d.disp3dcnt=8;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert((out[40*256+50]>>24)==15 && (out[40*256+50]&255)>240);
@@ -75,7 +81,7 @@ int main(int argc,char **argv) {
     std::fill(out.begin(),out.end(),0xdeadbeef);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==0);
     for(auto p:out) assert(p==0xdeadbeef); // fallback never returns a partial frame
-    *f=FrameSnapshot{}; triangle(*f,0,31,31,31);
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,31,31,31);
     f->frame3d.disp3dcnt=1; f->vramcnt[0]=0x83; // bank A as texture
     auto &p=f->frame3d.polygons[0]; p.teximage=7u<<26; // 8x8 direct RGB555 + binary alpha
     for (unsigned i=0;i<64;i++) { unsigned c = i%8<4 ? 0x801f : 0x001f; f->vram[i*2]=c; f->vram[i*2+1]=c>>8; }
@@ -98,7 +104,7 @@ int main(int argc,char **argv) {
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[40*256+50]>>24==0 && out[40*256+155]>>24==31);
     // A5I3: verify every original five-bit alpha survives the 16-bit TMU.
-    *f=FrameSnapshot{}; triangle(*f,0,31,31,31);
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,31,31,31);
     f->frame3d.disp3dcnt=9; f->vramcnt[0]=0x83; f->vramcnt[4]=0x83;
     f->vram[0x80000]=31; // palette index zero = red
     f->frame3d.polygons[0].teximage=6u<<26;
@@ -110,7 +116,7 @@ int main(int argc,char **argv) {
     }
     // Mirror a 512x8 direct texture into 1024x8. Upload must not overrun the
     // upstream texture object's old nine-entry mip-level array.
-    *f=FrameSnapshot{}; triangle(*f,0,31,31,31);
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,31,31,31);
     f->frame3d.disp3dcnt=1; f->vramcnt[0]=0x83;
     f->frame3d.polygons[0].teximage=(7u<<26)|(6u<<20)|(1u<<16)|(1u<<18);
     for(unsigned i=0;i<512*8;++i) { f->vram[i*2]=31; f->vram[i*2+1]=0x80; }
@@ -118,7 +124,7 @@ int main(int argc,char **argv) {
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert((out[40*256+50]>>24)==31 && (out[40*256+50]&255)>240);
     // Polygon IDs use all six bits; repeated translucent IDs must not double blend.
-    *f=FrameSnapshot{}; f->frame3d.disp3dcnt=8;
+    std::memset(f.get(),0,sizeof(*f)); f->frame3d.disp3dcnt=8;
     f->frame3d.clear_color=(31u<<10)|(31u<<16);
     triangle(*f,0,31,0,0); triangle(*f,-1024,31,0,0);
     for(unsigned i=0;i<2;++i) f->frame3d.polygons[i].attr=(15u<<16)|(47u<<24);
@@ -128,7 +134,7 @@ int main(int argc,char **argv) {
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert((out[40*256+50]&255)>180); // distinct IDs blend again
     // Shadow mask on depth failure, shadow drawing, and same-ID exclusion.
-    *f=FrameSnapshot{}; f->frame3d.disp3dcnt=8;
+    std::memset(f.get(),0,sizeof(*f)); f->frame3d.disp3dcnt=8;
     triangle(*f,0,31,31,31); f->frame3d.polygons[0].attr|=33u<<24;
     triangle(*f,2048,0,0,0); f->frame3d.polygons[1].attr=(3u<<4)|(15u<<16);
     triangle(*f,-2048,0,0,0); f->frame3d.polygons[2].attr=(3u<<4)|(15u<<16)|(34u<<24);
@@ -146,20 +152,43 @@ int main(int argc,char **argv) {
     assert(out[40*256+50]==0); // all geometry is beyond the near clear depth
     // Toon table lookup is per fragment, and retains polygon alpha.
     for(unsigned band=0;band<32;++band) {
-        *f=FrameSnapshot{}; triangle(*f,0,band,31,31);
+        std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,band,31,31);
         f->frame3d.polygons[0].attr=(2u<<4)|(15u<<16);
         f->frame3d.toon_table[band]=31u<<5;
         assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
         assert(out[40*256+50]==0x0f00ff00);
     }
     // Highlight uses red intensity as the modulation color, then adds toon RGB.
-    *f=FrameSnapshot{}; triangle(*f,0,16,0,31);
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,16,0,31);
     f->frame3d.polygons[0].attr|=2u<<4;
     f->frame3d.toon_table[16]=31u<<5; f->frame3d.disp3dcnt=2;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     unsigned lit=out[40*256+50];
     assert((lit>>24)==31 && ((lit>>8)&255)==255 && (lit&255)>=128 && (lit&255)<=132);
     assert(((lit>>16)&255)==(lit&255));
+    // Table lookup follows interpolated red, not per-vertex precomputed RGB.
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,0,0,0);
+    f->frame3d.vertices[1].r=31; f->frame3d.polygons[0].attr|=2u<<4;
+    for(unsigned i=0;i<32;++i) f->frame3d.toon_table[i]=i&1 ? 31:31u<<5;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    unsigned redBands=0,greenBands=0;
+    for(auto px:out) if(px>>24) {
+        assert(px==0x1f0000ff || px==0x1f00ff00);
+        redBands += px==0x1f0000ff; greenBands += px==0x1f00ff00;
+    }
+    assert(redBands>100 && greenBands>100);
+    // Textured highlight: green texture modulates gray vertex red, then blue
+    // toon light is added. The original vertex blue must not enter modulation.
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,16,31,0);
+    f->frame3d.polygons[0].attr|=2u<<4;
+    f->frame3d.polygons[0].teximage=7u<<26;
+    f->frame3d.disp3dcnt=3; f->vramcnt[0]=0x83;
+    f->frame3d.toon_table[16]=31u<<10;
+    for(unsigned i=0;i<64;++i) { f->vram[i*2]=0xe0; f->vram[i*2+1]=0x83; }
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    lit=out[40*256+50];
+    assert((lit&255)==0 && ((lit>>8)&255)>=127 && ((lit>>8)&255)<=132 && ((lit>>16)&255)==255);
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,16,0,31); f->frame3d.polygons[0].attr|=2u<<4;
     // Re-uploaded table and mode changes cannot retain previous highlight state.
     f->frame3d.toon_table[16]=31; f->frame3d.disp3dcnt=0;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
@@ -168,7 +197,7 @@ int main(int argc,char **argv) {
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(((out[40*256+50]>>16)&255)>240); // ordinary blue vertex component restored
     // Z fog: first boundary is offset+step, so Z=16384 uses entry 15 (60/128).
-    *f=FrameSnapshot{}; triangle(*f,0,31,0,0);
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,31,0,0);
     f->frame3d.polygons[0].attr|=1u<<15; f->frame3d.disp3dcnt=128;
     f->frame3d.fog_color=(31u<<10)|(31u<<16);
     for(unsigned i=0;i<32;++i) f->frame3d.fog_table[i]=i*4;
@@ -189,7 +218,7 @@ int main(int argc,char **argv) {
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[40*256+50]==0x1f0000ff); // per-polygon enable
     // W fog is independent of projected Z. W=1024 -> fog depth 8192.
-    *f=FrameSnapshot{}; triangle(*f,0,31,0,0);
+    std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,31,0,0);
     f->frame3d.polygons[0].attr|=1u<<15;
     f->frame3d.disp3dcnt=128; f->frame3d.swap_param=2;
     f->frame3d.fog_color=(31u<<10)|(31u<<16);
@@ -206,7 +235,7 @@ int main(int argc,char **argv) {
     f->frame3d.disp3dcnt=0;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[40*256+50]==0x1f0000ff);
-    *f=FrameSnapshot{};
+    std::memset(f.get(),0,sizeof(*f));
     f->frame3d.clear_color=31u|(31u<<16)|(1u<<15);
     f->frame3d.clear_depth=32767; f->frame3d.disp3dcnt=128;
     f->frame3d.fog_color=(31u<<5)|(31u<<16);
@@ -218,7 +247,7 @@ int main(int argc,char **argv) {
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[100]==0x1f0000ff);
     // Fog must be applied AFTER translucent blending, using retained depth.
-    *f=FrameSnapshot{}; f->frame3d.disp3dcnt=128|8;
+    std::memset(f.get(),0,sizeof(*f)); f->frame3d.disp3dcnt=128|8;
     f->frame3d.fog_color=(31u<<5)|(31u<<16);
     for(unsigned i=0;i<32;++i) f->frame3d.fog_table[i]=i*4;
     triangle(*f,0,0,0,31); triangle(*f,-2048,31,0,0);
@@ -242,7 +271,7 @@ int main(int argc,char **argv) {
     }
     // Repeated render and destroy/recreate must not retain textures or stale state.
     zybo_rix_destroy(ctx); ctx=zybo_rix_create(why,sizeof(why)); assert(ctx);
-    *f=FrameSnapshot{}; f->frame3d.clear_color=31u | (31u<<16);
+    std::memset(f.get(),0,sizeof(*f)); f->frame3d.clear_color=31u | (31u<<16);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[100] == 0x1f0000ff); zybo_rix_destroy(ctx);
     std::puts("PASS RasterIX: alpha, textures, shadows, IDs, toon/highlight, Z/W fog, depth, mirrors, fallback, lifecycle");

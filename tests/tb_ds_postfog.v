@@ -17,6 +17,14 @@ module tb_ds_postfog;
         .m_frag_stencil_tstrb(sw),.m_frag_stencil_tdata(metadata));
     integer i,count,seen;
     reg [31:0] kept;
+    reg burst=0;
+    reg [31:0] expectedBurst[0:15];
+    integer burstSeen=0;
+    always @(posedge clk) if(burst && ov && ready) begin
+        if(burstSeen>=16 || color!==expectedBurst[burstSeen])
+            $fatal(1,"back-to-back fog stream corrupted at %0d: %h",burstSeen,color);
+        burstSeen=burstSeen+1;
+    end
     task send;
         input [31:0] wantMeta,wantColor;
         input wantWrite;
@@ -62,6 +70,15 @@ module tb_ds_postfog;
         old=32'h22220102; dst=32'hff000000; src=32'hffffffff;
         send(old,32'h00ff00ff,0);
         old=32'h22220002; send(old,dst,0);
+        for(i=0;i<16;i=i+1) expectedBurst[i]=i%2 ? 32'h00ff00ff:(32'h100000ff+(i<<24));
+        burst=1;
+        for(i=0;i<16;i=i+1) begin
+            if(!sr) $fatal(1,"final fog cannot sustain one Z pixel per clock");
+            valid=1; old=32'h22220002|((i%2)<<8); dst=32'h100000ff+(i<<24);
+            @(negedge clk);
+        end
+        valid=0; repeat(10) @(negedge clk); burst=0;
+        if(burstSeen!=16) $fatal(1,"back-to-back stream lost fragments: %0d",burstSeen);
         $display("PASS DS final fog: retained depth, fog flag AND, final color fetch, masks, stalls");
         $finish;
     end

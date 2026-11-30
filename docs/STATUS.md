@@ -24,11 +24,17 @@
   model: 4,501 total, 2,009 geometry, 2,492 clears, 1,032 driving, **zero fallback**.
   Driving and translucent smoke imagery was inspected. This is one race segment,
   not a completed race or coverage of every course/item.
+- Expanded strict run: 7,801 snapshots across Figure-8 Circuit, pause/quit,
+  selection and Desert Hills; 3,815 geometry, 3,986 clears, 1,645 driving,
+  1,304 fog-enabled, zero fallback. The fog-enabled driving image was inspected.
+- Save reload: 3,601 snapshots, 2,209 geometry, 1,392 clears, 1,116 driving,
+  zero fallback; the source save's hash stayed unchanged. These runs do not
+  exercise toon polygons, completed races, every course or every item.
 - Fractional clear/polygon alpha, every A5I3 alpha value, mirrored 1024-wide
   texture upload, six-bit polygon IDs, and shadows pass model tests.
 - Blender and fragment-stencil RTL simulations pass, including backpressure.
 - Toon/highlight model tests pass for all 32 table entries, alpha preservation,
-  saturation, table reloads and mode transitions. Toon RTL tests all 256 primary
+  interpolated bands, textured highlights, saturation, table reloads and mode transitions. Toon RTL tests all 256 primary
   red values and stream bubbles; the complete patched EF core elaborates.
 - Fog model tests cover Z/W distance, alpha-only mode, depth writes with zero
   output alpha, enable transitions and rear-plane clears. RTL covers every shift,
@@ -41,6 +47,9 @@
   frame that exposed the large-texture uploader array overrun.
 - The DMA kernel module compiles against Linux 5.15 x86-64 headers (not loaded).
   Board DMA game frontend and asset-free smoke test cross-compile for ARM32.
+- ARM Debug smoke startup was fixed: heap snapshots are cleared in place instead
+  of allocating 28 MB of stack temporaries. The DMA binary reaches the expected
+  missing-device error under QEMU; DMA rendering itself is not tested there.
 
 ## Implemented, awaiting build or hardware validation
 
@@ -53,11 +62,12 @@
 
 ## Remaining Phase 1 work
 
-- Broader runtime coverage, particularly repeated races and save reloads.
+- Broader runtime coverage, particularly completed races and item use.
   Clang is the selected upstream compiler; GCC is not a validated game build.
   Inspection found the pinned portify implementation does not emit the overlay
-  section pragmas mentioned in its comments. Overlay reset behavior needs a
-  repeated-race runtime check; do not infer it from those comments.
+  section pragmas mentioned in its comments. The race-unload/re-entry check
+  passed, but a natural race finish still needs testing;
+  do not infer correct resets from those comments alone.
 - Full Vivado validation, synthesis, implementation, utilization and timing.
 - Validate the project DMA driver and recipe against the PetaLinux board kernel,
   then exercise interrupts, readback, timeout recovery, and DDR visibility.
