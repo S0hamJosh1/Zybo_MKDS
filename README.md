@@ -22,8 +22,9 @@ board-validated FPGA port yet**.
 resource fit, timing closure, or board booting. The US game cross-build and a
 3,600-frame native ARM run through menus into a race passed under QEMU user mode.
 The optional offscreen RasterIX path now preserves fractional alpha and renders
-shadow effects. A strict 4,500-frame scripted run passed with zero fallback on
-its screenshot/capture frames; model and fragment RTL tests also pass. See
+shadow effects. The strict scripted regression rendered every snapshot:
+**4,501 total, including 1,032 driving snapshots, with zero fallback**. Model
+tests, fragment RTL simulations and full-core elaboration also pass. See
 [RasterIX validation and remaining limits](docs/RASTERIX.md). Audio and
 complete Linux image packaging are pending. See [status](docs/STATUS.md).
 

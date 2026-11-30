@@ -1,5 +1,6 @@
 #include "zybo_rasterix.h"
 #include "gpu2d.h"
+#include "renderer/registers/StencilReg.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -24,6 +25,14 @@ static void triangle(FrameSnapshot &f, int z, unsigned r, unsigned g, unsigned b
     }
 }
 int main(int argc,char **argv) {
+    static_assert(sizeof(rr::StencilReg)==4, "DS stencil command must stay one word");
+    rr::StencilReg stencilReg;
+    stencilReg.setTestFunc(rr::TestFunc::EQUAL); stencilReg.setMask(0xbf);
+    stencilReg.setRef(0xad); stencilReg.setOpZPass(rr::StencilOp::REPLACE);
+    stencilReg.setOpZFail(rr::StencilOp::ZERO); stencilReg.setClearStencil(0xde);
+    stencilReg.setStencilMask(0x80);
+    assert(stencilReg.serialize()==(3u|(2u<<3)|(0xadu<<5)|(2u<<13)|(1u<<16)|(0xdeu<<22)|(2u<<30)));
+    assert(stencilReg.getMask()==0xbf && stencilReg.getStencilMask()==0x80);
     std::printf("Testing %s\n",zybo_rix_mode());
     char why[160]; auto *ctx=zybo_rix_create(why,sizeof(why));
     if (!ctx) { std::fprintf(stderr,"%s\n",why); return 1; }
@@ -144,5 +153,5 @@ int main(int argc,char **argv) {
     *f=FrameSnapshot{}; f->frame3d.clear_color=31u | (31u<<16);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[100] == 0x1f0000ff); zybo_rix_destroy(ctx);
-    std::puts("PASS RasterIX: coverage, orientation, depth, cutout texture, fallback, context lifecycle");
+    std::puts("PASS RasterIX: alpha, texture slices, shadows, IDs, depth, mirrors, fallback, lifecycle");
 }

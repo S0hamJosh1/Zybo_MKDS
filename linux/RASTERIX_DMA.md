@@ -16,7 +16,10 @@ disabled. Do not unload the module or reprogram the FPGA while the app runs.
 
 ## Build into the board image
 
-1. Generate/validate the Vivado design and export its XSA first.
+1. Run `python scripts/prepare_rasterix.py`, recreate/validate the Vivado design
+   and export its XSA first. Rebuild from the same revision as the application:
+   the DS RGBA8888/eight-bit-stencil commands are incompatible with older
+   RGB565-only bitstreams. The ioctl transport version does not detect this.
 2. In the matching PetaLinux project, copy `recipes-modules/zybo-rix-dma` into
    `project-spec/meta-user/recipes-modules/`. Merge `system-user.dtsi` into the
    project's device tree. Confirm the generated DMA label is `axi_dma_0`.
@@ -45,8 +48,9 @@ bash scripts/resume_linux_build.sh -DZYBO_HEADLESS=OFF -DMKDS_REGION=usa \
 ```
 
 The binary `zybo_rix_smoke` submits synthetic triangles and a generated texture,
-reads back color/coverage, and checks depth, orientation, texture holes, mirrored
-wrapping, and repeated renders. Run it on the board as root before the game.
+reads back RGBA, and checks all 32 texture-alpha values, fractional blending,
+shadow masks, polygon IDs, depth, texture holes, large mirrored textures, and
+context reuse. Run it on the board as root before the game.
 The first line MUST say `RasterIX FPGA via DMA proxy`; a model test passing does
 not prove any FPGA activity. Expected final line starts `PASS RasterIX`.
 Staged board exports are in `artifacts/software/rasterix-dma/mkds-zybo/` with
@@ -55,10 +59,11 @@ Staged board exports are in `artifacts/software/rasterix-dma/mkds-zybo/` with
 Then run the live framebuffer frontend:
 
 ```sh
-MKDS_RASTERIX=1 ./mkds-zybo --rom /mnt/sd/your-US-dump.nds \
+MKDS_RASTERIX=1 MKDS_RIX_STRICT=driving ./mkds-zybo --rom /mnt/sd/your-US-dump.nds \
   --fb /dev/fb0 --input /dev/input/eventN --save /mnt/sd/mkds.sav
 ```
 
 Keep UART logs and `dmesg` with the bitstream, XSA, source revision, and kernel
-version. The app reports explicit software fallback for unsupported game frames;
-passing the smoke test does not establish full-race acceleration or timing.
+version. This command stops on an unsupported driving frame instead of silently
+falling back; unsupported menu frames can still fall back. Passing the smoke test
+does not establish full-race acceleration or timing.

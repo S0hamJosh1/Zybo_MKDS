@@ -3,7 +3,8 @@
 This guide describes the intended test sequence. It does not claim the current
 milestone is ready for a complete game demo.
 
-1. Use Vivado 2024.2 with Zynq-7000 device support. Fetch dependencies and run
+1. Use Vivado 2024.2 with Zynq-7000 device support. Fetch dependencies, run
+   `python scripts/prepare_rasterix.py` for the matching RGBA/stencil RTL, and run
    `hardware/create_project.tcl` from the Tcl Console. Save any failure output.
 2. Inspect the generated block design and validate it. Check the selected part
    is XC7Z010, and the board is Zybo Z7-10 rather than Arty/Z7-20.
@@ -23,8 +24,11 @@ milestone is ready for a complete game demo.
    UIO path only after checking its identity. Record the DS bitmask for each key.
 8. Validate the ROM region with `scripts/check_rom.py --region usa`. The prepared
    build defaults to the supplied USA dump; use the same region for both commands.
-9. Run the software
-   backend and collect frame-time logs. FPGA game rendering is a later checkpoint.
+9. Run the DMA build of `zybo_rix_smoke` before loading the game. It checks
+   fractional alpha, shadows, polygon IDs, depth, and large mirrored textures.
+   Follow `linux/RASTERIX_DMA.md`, then run the game with `MKDS_RASTERIX=1` and
+   `MKDS_RIX_STRICT=driving`. Capture logs and timings; an offline model pass
+   does not establish FPGA correctness or playable speed.
 
 Keep the full error log, the source revision, tool version, and hardware reports
 with each test. Never describe successful compilation as a successful board run.

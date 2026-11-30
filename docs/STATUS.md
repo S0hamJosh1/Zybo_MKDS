@@ -20,13 +20,16 @@
 - RasterIX model tests pass for depth, orientation, binary coverage, cutout
   textures, mirrors, mixed-axis wrapping, viewports, fallback, and repeated
   context creation on native Linux and the ARM32 build under QEMU.
-- A strict US 4,500-frame ARM/QEMU run with the RasterIX model completed:
-  141 geometry calls, 27 empty clears, zero software fallbacks on its sampled
-  screenshot/capture frames. Driving and translucent smoke imagery was inspected.
+- The strict US ARM/QEMU regression rendered every snapshot through the RasterIX
+  model: 4,501 total, 2,009 geometry, 2,492 clears, 1,032 driving, **zero fallback**.
+  Driving and translucent smoke imagery was inspected. This is one race segment,
+  not a completed race or coverage of every course/item.
 - Fractional clear/polygon alpha, every A5I3 alpha value, mirrored 1024-wide
   texture upload, six-bit polygon IDs, and shadows pass model tests.
 - Blender and fragment-stencil RTL simulations pass, including backpressure.
   Full EF core elaborates with Verilator 5.026; upstream lint warnings remain.
+- AddressSanitizer passes the synthetic renderer suite and replay of the race
+  frame that exposed the large-texture uploader array overrun.
 - The DMA kernel module compiles against Linux 5.15 x86-64 headers (not loaded).
   Board DMA game frontend and asset-free smoke test cross-compile for ARM32.
 

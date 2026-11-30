@@ -114,9 +114,12 @@ unverified. Do not substitute the upstream example DMA-proxy driver.
 
 ## US game evidence
 
-An ARM/QEMU run completed 4,500 simulated frames with strict RasterIX model mode:
-141 geometry calls, 27 empty clears, and **zero fallback**. Driving screenshots
-show the race, translucent smoke, track textures, and the 2D HUD. This initial
-run sampled screenshot/capture frames; use the every-frame regression above for
-stronger coverage. It is one scripted race segment, not all courses/items or a
-completed race, and provides no FPGA performance measurement.
+The final strict ARM/QEMU regression rendered **every snapshot**, not just dumps:
+4,501 total, 2,009 geometry, 2,492 clears, and **1,032 driving snapshots with zero
+fallback**. Driving screenshots show the race, translucent smoke, track textures,
+and the 2D HUD. AddressSanitizer also passes the synthetic suite and the captured
+race frame that previously crashed the large-texture uploader.
+
+This is one scripted race segment, not all courses/items or a completed race,
+and provides no FPGA performance measurement. W-buffer and anti-aliasing remain
+approximations; fog/toon and the other unsupported modes above need future work.
