@@ -5,6 +5,7 @@ OpenGL changes: offscreen pixels are RGBA8888, and blending follows DS alpha.
 """
 from pathlib import Path
 from prepare_port import replace_once
+from rasterix_shading import prepare_shading
 
 
 def prepare_effects(source, dest):
@@ -66,6 +67,7 @@ def prepare_effects(source, dest):
         ('.m_color_rdata(ColorBufferExpandVec(RGB5652XXX(m_color_rdata), DEFAULT_ALPHA_VAL))', '.m_color_rdata(m_color_rdata)')])
     edit('rtl/RasterIX/PerFragmentPipeline.v', [('    ColorBlender #(', '    ZyboDsBlend #(')])
     prepare_stencil(edit)
+    prepare_shading(edit, dest)
     # Use the warning spelling supported by Ubuntu 22.04's Verilator 4 as well
     # as current releases. Simulation/synthesis logic is unchanged.
     edit('rtl/RasterIX/AttributeInterpolationX.v', [

@@ -73,7 +73,6 @@ struct ZyboRasterix {
             if (p.viewport[0] > p.viewport[2] || p.viewport[1] > p.viewport[3] || p.viewport[3] > 191)
                 return "unsupported viewport";
             if (((p.attr >> 16) & 31) == 0 && ((p.attr>>4)&3)!=3) return "wireframe polygon";
-            if (((p.attr >> 4) & 3) == 2) return "toon polygon";
             if (p.attr & (1u << 14)) return "equal-depth polygon";
             if (!(g.disp3dcnt & 1) || !((p.teximage >> 26) & 7)) continue;
             unsigned w = TEX_WIDTH(p.teximage), h = TEX_HEIGHT(p.teximage);
@@ -124,6 +123,11 @@ struct ZyboRasterix {
     }
     void pass(const FrameSnapshot &f) {
         auto &g = f.frame3d;
+        rr::FogLutStreamCmd::FogLutDesc tables{};
+        for(unsigned i=0;i<32;++i) tables[i*2]=((g.toon_table[i]&32767)<<8)|(g.fog_table[i]&127);
+        tables[1]=(g.fog_offset&32767)|(((g.disp3dcnt>>8)&15)<<16);
+        if (!rr::RIXGL::getInstance().pipeline().fog().setDsTables(tables))
+            throw std::runtime_error("DS table upload failed");
         unsigned c = g.clear_color;
         float a = ((c >> 16) & 31) / 31.0f;
         glDisable(GL_SCISSOR_TEST); glDepthMask(GL_TRUE);
@@ -137,6 +141,8 @@ struct ZyboRasterix {
             const auto &p = g.polygons[i]; if (p.hidden) continue;
             const unsigned pa=(p.attr>>16)&31, fmt=(p.teximage>>26)&7, mode=(p.attr>>4)&3;
             const unsigned id=(p.attr>>24)&63;
+            rr::RIXGL::getInstance().pipeline().featureEnable().setDsShading(
+                (mode==2 ? 1:0) | ((g.disp3dcnt&2) ? 2:0));
             bool trans=pa<31 || (mode!=1 && (fmt==1 || fmt==6)) || mode==3;
             if (trans != bool(translucent)) continue;
             if (trans && (g.disp3dcnt&8)) glEnable(GL_BLEND); else glDisable(GL_BLEND);

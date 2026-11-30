@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 stage = Path((root/'build/linux-stage-path.txt').read_text().strip())
 rtl = stage/'third_party/RasterIX/rtl'
 patched = stage/'build/prepared/RasterIX/rtl/RasterIX'
-for name in ('prepare_rasterix.py', 'rasterix_effects.py'):
+for name in ('prepare_rasterix.py', 'rasterix_effects.py', 'rasterix_shading.py'):
     if (stage/'scripts'/name).read_bytes() != (root/'scripts'/name).read_bytes():
         raise SystemExit('Stale staging patches; run test_rasterix_model.sh first')
 sources=[]
@@ -27,7 +27,7 @@ for key,value in {'DATA_WIDTH':64,'STRB_WIDTH':8,'ID_WIDTH':6,'TMU_COUNT':1,'ENA
                   'ENABLE_TEXTURE_FILTERING':0,'ENABLE_RASTERIZER_FLOAT_INTERPOLATION':0,
                   'RASTERIZER_FIXPOINT_PRECISION':18}.items():
     command.append(f'-G{key}={value}')
-command += sources + [str(root/'hardware/rtl/ZyboDsBlend.v')]
+command += sources + [str(p) for p in (root/'hardware/rtl').glob('ZyboDs*.v')]
 log=root/'build/rasterix-elaboration.log'
 with log.open('w') as out:
     result=subprocess.run(command,stdout=out,stderr=subprocess.STDOUT)

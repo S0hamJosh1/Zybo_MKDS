@@ -31,7 +31,14 @@ failures; shadow draws exclude their own surface ID. Clear depth is respected.
 The compact stencil register has a project-specific 32-bit layout and supports
 only the four test masks and four write masks used by this renderer.
 
-Wireframe, equal-depth, toon, enabled fog/edge marking/clear-image modes,
+Toon lookup runs on interpolated primary red before texture modulation. Highlight
+uses primary red as gray intensity and adds the selected toon color afterwards,
+with saturation. Alpha is preserved. Both model and RTL implement this using
+feature bits 9/10 and a 64-word table upload on the existing fog command stream.
+The even words hold RGB555 in bits 22:8; bits 6:0 and odd words are reserved for
+DS fog. This is a one-TMU project extension, not a generic OpenGL shader API.
+
+Wireframe, equal-depth, enabled fog/edge marking/clear-image modes,
 and over-limit textures cause whole-frame software fallback *before* submission.
 No partially rendered frame is presented. This follows the existing software
 reference's approximate Z-buffer behavior, not exact DS rasterization: W-buffer
@@ -122,4 +129,4 @@ race frame that previously crashed the large-texture uploader.
 
 This is one scripted race segment, not all courses/items or a completed race,
 and provides no FPGA performance measurement. W-buffer and anti-aliasing remain
-approximations; fog/toon and the other unsupported modes above need future work.
+approximations; fog and the other unsupported modes above need future work.

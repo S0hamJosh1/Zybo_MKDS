@@ -144,6 +144,29 @@ int main(int argc,char **argv) {
     f->frame3d.clear_depth=0;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
     assert(out[40*256+50]==0); // all geometry is beyond the near clear depth
+    // Toon table lookup is per fragment, and retains polygon alpha.
+    for(unsigned band=0;band<32;++band) {
+        *f=FrameSnapshot{}; triangle(*f,0,band,31,31);
+        f->frame3d.polygons[0].attr=(2u<<4)|(15u<<16);
+        f->frame3d.toon_table[band]=31u<<5;
+        assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+        assert(out[40*256+50]==0x0f00ff00);
+    }
+    // Highlight uses red intensity as the modulation color, then adds toon RGB.
+    *f=FrameSnapshot{}; triangle(*f,0,16,0,31);
+    f->frame3d.polygons[0].attr|=2u<<4;
+    f->frame3d.toon_table[16]=31u<<5; f->frame3d.disp3dcnt=2;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    unsigned lit=out[40*256+50];
+    assert((lit>>24)==31 && ((lit>>8)&255)==255 && (lit&255)>=128 && (lit&255)<=132);
+    assert(((lit>>16)&255)==(lit&255));
+    // Re-uploaded table and mode changes cannot retain previous highlight state.
+    f->frame3d.toon_table[16]=31; f->frame3d.disp3dcnt=0;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(out[40*256+50]==0x1f0000ff);
+    f->frame3d.polygons[0].attr=31u<<16;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(((out[40*256+50]>>16)&255)>240); // ordinary blue vertex component restored
     f->frame3d.disp3dcnt|=0x80;
     std::fill(out.begin(),out.end(),0xdeadbeef);
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==0);
