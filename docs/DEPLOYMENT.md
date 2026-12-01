@@ -17,6 +17,8 @@ board image yet. Start with BRINGUP.md and retain UART/build reports.
    project settings remain; differing project-owned files cause an explicit error.
 5. Run `petalinux-config -c rootfs`. Select the added `zybo-rix-dma` package and
    `alsa-utils-aplay` if using sound. Include systemd if using the supplied service.
+   Include the C++ runtime (`libstdc++`) and GCC runtime (`libgcc`), in addition
+   to the image's glibc runtime; the RasterIX application is dynamically linked.
    Select an SD/ext4 persistent root filesystem or mount a persistent SD partition
    for saves. Keep a writable save directory; RAM-only rootfs loses saves at reboot.
 6. Append `uio_pdrv_genirq.of_id=generic-uio` to the project's existing kernel
@@ -58,6 +60,12 @@ The SDK toolchain file awaits its first real SDK build. Verify its target triple
 against the SDK GCC `-dumpmachine`; override `ZYBO_SDK_TRIPLE` if necessary. Do not
 switch the game to GCC to bypass configuration problems: the game uses Clang.
 Vitis can import/debug the resulting Linux ELF against this SDK/sysroot.
+
+The checked development ELF requests `/lib/ld-linux-armhf.so.3` and needs
+`libc.so.6`, `libm.so.6`, `libstdc++.so.6` and `libgcc_s.so.1`. Verify the SDK-built
+ELF's requirements with its `readelf -l` and `readelf -d`, and confirm those
+libraries are installed in the image. Use the image's matching runtime packages;
+the bundle intentionally does not copy Ubuntu shared libraries onto the board.
 
 ## Install and launch
 

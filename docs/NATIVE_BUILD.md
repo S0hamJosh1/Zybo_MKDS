@@ -80,6 +80,7 @@ Build headless with `-DZYBO_GAME_TESTS=ON`, `-DZYBO_ENABLE_RASTERIX=ON` and
 ```sh
 bash scripts/test_rasterix_finish.sh /path/to/US.nds
 bash scripts/test_rasterix_items.sh /path/to/US.nds
+bash scripts/test_rasterix_cup.sh /path/to/US.nds
 ```
 
 The first uses the game's CPU steering for the selected kart. Checkpoints, lap
@@ -89,6 +90,16 @@ Opponent Blooper/Lightning grants target effects on the followed player. These
 are integration fixtures, not evidence that every item was randomly obtained.
 Both require strict RasterIX rendering on every frame. Their validators reject
 missing lap/finish/item events, incomplete render coverage and fallback.
+
+The third script uses the exported headless model executable and samples every
+100th frame plus frames needed for display capture. It runs 60,000 simulation
+frames through all four Mushroom Cup races, awards and menu return, requiring
+normal goals on all four course IDs and zero fallback. Its accepted run rendered
+4,296 snapshots, including 436 driving. It is broader lifecycle coverage, not
+every-frame graphics coverage. Each run gets a private executable copy; exports
+are replaced atomically so a concurrent build cannot truncate a running image.
+After all three tests pass, `python3 scripts/report_phase1_gameplay.py` writes
+the compact, asset-free evidence record in `docs/gameplay-validation.json`.
 
 `ZYBO_GAME_TESTS` defaults OFF and is rejected in a live frontend build. Explicitly
 set `-DZYBO_GAME_TESTS=OFF` when switching an existing cache to the board build.

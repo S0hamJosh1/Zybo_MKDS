@@ -145,7 +145,7 @@ Readback uses `pipeline().readBackColorBuffer`, which emits commit/fence command
 `glFinish` and `glFlush` are stubs in this revision and are not used as fences.
 The hardware's actual completion/DDR visibility must still be verified on board.
 
-## Hardware handoff still in progress
+## Hardware handoff
 
 The project now has a bounded DMA kernel driver, versioned userspace transport,
 PetaLinux recipe, and asset-free `zybo_rix_smoke` executable. See
@@ -169,8 +169,31 @@ to selection and enters Desert Hills. A second run (`test_rasterix_save_reload.s
 loads a copy of a previous save and renders **3,601 snapshots**, including 1,116
 driving, zero fallback. Both preserve private ROM/save/image artifacts outside Git.
 
-Toon-frame counters were zero in both game runs. Toon validation therefore comes
-from synthetic interpolated-band and textured-highlight tests, not claimed game
-coverage. These are scripted race segments, not all courses/items or completed
-races, and provide no FPGA performance measurement. W-buffer and anti-aliasing remain
-approximations; the unsupported modes above need future work.
+Those two early game runs had zero toon frames. Later strict regressions cover
+completed racing and actual game toon/highlight effects:
+
+| Run | Rendered snapshots | Driving | Toon/highlight | Fog enabled | Fallback |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Three-lap finish, results, Yoshi Falls entry | 18,001 | 11,924 | 93 | 90 | 0 |
+| Rare-item fixtures | 10,001 | 5,963 | 451 | 180 | 0 |
+
+`test_rasterix_finish.sh` uses normal game CPU steering and checkpoint/finish
+logic; no forced lap or goal overrides. `test_rasterix_items.sh` injects possession
+of six rare items, then lets the AI and normal item machinery use them. Opponent
+Blooper/Lightning target the player's view/state. Star, Bullet Bill and shrink
+state are asserted; Bullet Bill, Boo invisibility, Star and Blooper ink imagery
+were inspected. All 17 standard item kinds were logged across the two runs,
+including opponents; use events alone do not establish every collision or pixel.
+
+The separate 60,000-frame Mushroom Cup regression completed Figure-8 Circuit,
+Yoshi Falls, Cheep Cheep Beach and Luigi's Mansion, displayed the gold trophy,
+returned to menus and started another race. Its 4,296 sampled/capture renders
+(436 driving, 6 toon/highlight, 515 fog-enabled) had zero fallback. The trophy
+and post-cup gameplay images were inspected. See [the evidence record](gameplay-validation.json)
+for exact counts and executable/log hashes.
+
+These are ARM/QEMU software-model results, not FPGA timing/performance evidence.
+W-buffer and anti-aliasing remain approximations; the unsupported modes above
+remain explicit compatibility limits. Thirty-two alpha-slice draws and texture
+reuploads can be expensive; profile on the actual FPGA before claiming playable
+frame rates or selecting the next optimization.

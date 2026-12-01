@@ -6,9 +6,10 @@ Target hardware tools: **Vivado 2024.2**, with matching Vitis/PetaLinux planned.
 
 ## Current milestone
 
-Phase 1 is **in progress**. This repository contains the initial reproducible
-hardware design and software-reference platform. It is **not a playable,
-board-validated FPGA port yet**.
+This repository contains the native ARM32 port, RasterIX integration, scripted
+hardware design, offline regressions and Phase 2 deployment sources. It is
+**not a board-validated FPGA port yet**. The next hardware gate is the first
+Vivado 2024.2 build on the Zybo Z7-10 target.
 
 - Pinned upstream dependencies and download/check scripts.
 - Tcl-created Vivado project and block design for the Z7-10.
@@ -26,9 +27,23 @@ shadows, toon/highlight shading and final framebuffer fog. Strict ARM/QEMU model
 tests rendered **7,801 snapshots across race quit/re-entry**, including **1,304
 fog-enabled snapshots**, and **3,601 snapshots after save reload**, with zero
 fallback. Toon is covered by synthetic tests; these game runs did not use it.
+The completed-race regression adds **18,001 every-frame snapshots**, and the
+rare-item regression adds **10,001**, both with zero fallback and real game
+toon/highlight coverage. Test-only CPU steering leaves laps and finishes to the
+game. Rare-item grants are explicitly logged and excluded from the board app.
 Model tests, fragment RTL simulations and full-core elaboration also pass. See
-[RasterIX validation and remaining limits](docs/RASTERIX.md). Audio and
-complete Linux image packaging are pending. See [status](docs/STATUS.md).
+[RasterIX validation and remaining limits](docs/RASTERIX.md).
+
+A **60,000-frame full-cup test** completed all four 50cc Mushroom Cup races,
+the gold-trophy screen and a return to racing. Its 4,296 sampled/capture renders
+also had zero fallback. [Recorded gameplay evidence](docs/gameplay-validation.json)
+distinguishes this sampled run from the every-frame regressions.
+
+The board frontend now includes frame pacing, optional ALSA playback through
+`aplay`, controller recovery and checked atomic saves. PetaLinux installation,
+SDK configuration, an optional startup service and checked software bundling are
+provided in [the deployment guide](docs/DEPLOYMENT.md). Actual Linux image/SDK
+builds and device operation await the XSA and board. See [status](docs/STATUS.md).
 
 ## Get the dependencies
 
@@ -102,12 +117,13 @@ of Git. Decompiled source and original game assets are separate inputs.
 
 ## Next work
 
-1. Extend native runtime coverage to repeated races, saves, audio, and controls.
-2. Validate the Vivado design on 2024.2 and adjust for Z7-10 resource/timing limits.
-3. Finish kernel/boot packaging and hardware diagnostics.
-4. Extend the DS-to-RasterIX adapter to fractional alpha and special effects,
-   then validate the DMA path on board. See [renderer status](docs/RASTERIX.md).
-5. Measure and debug the compiled game on the Zybo itself.
+1. Validate the Vivado design on 2024.2 and resolve Z7-10 resource/timing limits.
+2. Export the XSA; check UART/GPIO in Vitis and build the matching PetaLinux image.
+3. Run framebuffer/input diagnostics and the asset-free FPGA DMA smoke test.
+4. Test the game, save reload and audio on the board; measure FPS, DMA latency,
+   presentation tearing and worst-case translucent-effect costs.
+5. Use those measurements to prioritize optimizations and the remaining DS
+   compatibility limits documented in the renderer guide.
 
 See [hardware/software interface](docs/ARCHITECTURE.md) and
 [board bring-up](docs/BRINGUP.md).

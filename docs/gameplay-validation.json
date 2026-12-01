@@ -1,0 +1,110 @@
+{
+  "finish": {
+    "simulation_frames": 18000,
+    "coverage": "every snapshot",
+    "renderer": "RasterIX software model under ARM QEMU; no FPGA",
+    "executable_sha256": "0be42188cb9e105eb86305449416f4882fdefea1cfd32e0b0566279b6642b2e2",
+    "private_log_sha256": "5e6b342910535290304bb4ab514500f9336555a94a2f2429eb5ac88e2d9741b3",
+    "rendered": 18001,
+    "geometry": 15504,
+    "clears": 2497,
+    "driving": 11924,
+    "fallback": 0,
+    "toon_frames": 93,
+    "fog_frames": 90,
+    "completed_course_ids": [
+      20
+    ],
+    "item_use_kinds_all_karts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      12,
+      13
+    ],
+    "injected_item_kinds": []
+  },
+  "items": {
+    "simulation_frames": 10000,
+    "coverage": "every snapshot",
+    "renderer": "RasterIX software model under ARM QEMU; no FPGA",
+    "executable_sha256": "11ff4cfb35291dde59a66db26be35d75925f7551207aef8a6c896216cfad55ea",
+    "private_log_sha256": "aa7300baaac2f4203c14882e4a53840544baef6d217b903828467b6fe666f5c9",
+    "rendered": 10001,
+    "geometry": 7509,
+    "clears": 2492,
+    "driving": 5963,
+    "fallback": 0,
+    "toon_frames": 451,
+    "fog_frames": 180,
+    "completed_course_ids": [],
+    "item_use_kinds_all_karts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      8,
+      10,
+      11,
+      12,
+      14,
+      15,
+      16
+    ],
+    "injected_item_kinds": [
+      8,
+      11,
+      12,
+      14,
+      15,
+      16
+    ]
+  },
+  "cup_sampled": {
+    "simulation_frames": 60000,
+    "coverage": "sampled plus display capture",
+    "renderer": "RasterIX software model under ARM QEMU; no FPGA",
+    "executable_sha256": "990543dc8ac158dd8f3601ba9e30bd6b43d35343e7d4c40417d4afc50d0a4f92",
+    "private_log_sha256": "16e150b6fdc08a8fa3e6a7f5d6e8200ee23e09571fc6612ad449c286125a3293",
+    "rendered": 4296,
+    "geometry": 4244,
+    "clears": 52,
+    "driving": 436,
+    "fallback": 0,
+    "toon_frames": 6,
+    "fog_frames": 515,
+    "completed_course_ids": [
+      18,
+      20,
+      22,
+      31
+    ],
+    "item_use_kinds_all_karts": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      12,
+      13,
+      16
+    ],
+    "injected_item_kinds": []
+  }
+}

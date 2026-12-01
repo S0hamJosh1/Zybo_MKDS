@@ -2,6 +2,16 @@
 
 ## Verified offline
 
+- Complete 50cc Mushroom Cup regression: **60,000 simulation frames**, normal
+  three-lap finishes on Figure-8 Circuit, Yoshi Falls, Cheep Cheep Beach and
+  Luigi's Mansion, gold trophy/results, menu return and another race. The
+  **4,296 sampled/capture renders** include 436 driving, 6 toon/highlight and
+  515 fog-enabled snapshots, with zero fallback. Trophy and post-cup gameplay
+  images were inspected. This is sampled coverage, separate from the every-frame
+  regressions below. CPU steering leaves award/demo/replay controllers untouched.
+  The complete run uses a private executable copy and no forced-finish settings.
+  Counts and executable/log hashes are in [gameplay-validation.json](gameplay-validation.json).
+
 - Strict finish/re-entry regression: **18,001 snapshots**, 15,504 geometry,
   2,497 clears, 11,924 driving, 93 toon/highlight and 90 fog-enabled, zero fallback.
   Normal checkpoint progression finishes three Figure-8 laps at 169267 ms,
@@ -93,27 +103,39 @@
 - Linux RGB565 framebuffer output and polled evdev/UIO controls.
 - Reserved-memory and DMA-proxy device-tree configuration.
 
-## Remaining Phase 1 work
+## Next gate: Vivado and board validation
 
-- Broader runtime coverage, particularly completed races and item use.
-  Clang is the selected upstream compiler; GCC is not a validated game build.
-  Inspection found the pinned portify implementation does not emit the overlay
-  section pragmas mentioned in its comments. The race-unload/re-entry check
-  passed, but a natural race finish still needs testing;
-  do not infer correct resets from those comments alone.
+The off-board baseline now has completed-race and item regressions, ARM exports,
+platform tests and deployment sources. A complete console is not yet verified.
+The first required external step is running the supplied Tcl in Vivado 2024.2.
+
 - Full Vivado validation, synthesis, implementation, utilization and timing.
 - Validate the project DMA driver and recipe against the PetaLinux board kernel,
   then exercise interrupts, readback, timeout recovery, and DDR visibility.
-- Broader graphics compatibility: edge marking, clear-image mode,
-  wireframe, equal-depth and DS W-buffer/anti-aliasing precision. Fractional alpha
-  and race shadows are implemented; see RASTERIX.md for tested scope.
+- Build the XSA-derived Linux image/SDK and validate the deployment helper,
+  SDK toolchain, driver recipe and startup service on that image.
+- Test physical controls/stylus mapping, ALSA playback, saves across reboot,
+  and measured game performance. Audio/frame pacing/save code is implemented;
+  its physical operation cannot be established by QEMU or pipe tests.
+
+## Known implementation and coverage limits
+
+- Edge marking, clear-image mode, wireframe and equal-depth still trigger the
+  explicit unsupported-frame guard. DS W-buffer and anti-aliasing precision
+  remain approximations. Passing these regressions does not establish universal
+  game compatibility; see RASTERIX.md. No fallback is hidden in a strict run.
 - Display presentation synchronization: the software baseline writes one
   scanout buffer and may tear. The CDC test alone does not prove tear-free
   rendering or absence of stale DDR transactions.
-- Physical controller menu/touch mapping, audio, automated startup, saves.
-- Reproducible PetaLinux/Vitis packaging and a complete Phase 2 handoff.
-- Audit remaining ARM linker warnings: the game's 16-bit wchar ABI is bridged
-  by upstream port_* functions, but the mixed-ABI linker warnings remain visible.
+- Alpha-slice rendering and per-frame texture uploads may be expensive. FPGA
+  fit and measured latency are needed before choosing hardware optimizations.
+- Clang is the selected game compiler; GCC is only tested for the platform and
+  model helpers. The pinned portify implementation does not emit the overlay
+  section pragmas mentioned in its comments. Lifecycle evidence comes from the
+  actual finish/unload/re-entry tests, not those comments.
+- The game's 16-bit wchar ABI uses audited port_* bridges. Mixed-ABI linker
+  warnings remain visible; the symbol audit does not prove every data layout.
+- No exhaustive all-course, multiplayer, mission or time-trial coverage is claimed.
 
 ## Supplied dump check
 

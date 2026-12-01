@@ -23,7 +23,7 @@ See DEPLOYMENT.md for the Linux installer, SDK build, software bundle and startu
    blue-tinted bottom-screen gradient, centered inside black borders.
 7. Test controls using `zybo_diagnostics input /dev/input/eventN`. Add the GPIO
    UIO path only after checking its identity. Record the DS bitmask for each key.
-8. Validate the ROM region with `scripts/check_rom.py --region usa`. The prepared
+8. Validate the ROM region with `python scripts/check_rom.py /path/to/US.nds --region usa`. The prepared
    build defaults to the supplied USA dump; use the same region for both commands.
 9. Run the DMA build of `zybo_rix_smoke` before loading the game. It checks
    fractional alpha, shadows, polygon IDs, depth, large mirrored textures,
