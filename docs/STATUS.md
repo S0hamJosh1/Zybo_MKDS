@@ -37,7 +37,7 @@
   contains 9,628,707 stereo 48 kHz frames with nonzero audio; physical sound output
   is untested. Save-transaction and synthetic evdev/drop/disconnect tests pass.
 - PetaLinux installation helper preserves existing project files, is idempotent,
-  and rejects conflicts in offline tests. Actual image/SDK builds await the XSA.
+  and rejects conflicts in offline tests. Actual image/SDK builds are pending.
 - Game-object symbol audit finds only explicit 16-bit wide-string bridges, with
   no direct Linux wide-character imports; mixed-ABI warnings remain visible.
 - ARM32/QEMU pixel, input/drop/disconnect and atomic-save regressions pass via
@@ -52,7 +52,7 @@
   mapping tests pass.
 - FrameSwapCdc passes simulation with different source/destination clock rates,
   delayed acknowledgements, and repeated swaps.
-- Hardware Tcl files are syntactically complete. This is not Vivado validation.
+- Hardware Tcl passed offline syntax checks. See board results below.
 - Native ARM32 headless US build links with Clang 14, Cortex-A9/NEON hard-float.
 - Live framebuffer frontend and diagnostics also cross-compile successfully;
   actual framebuffer, input, and audio operation still need board testing.
@@ -103,13 +103,26 @@
 - Linux RGB565 framebuffer output and polled evdev/UIO controls.
 - Reserved-memory and DMA-proxy device-tree configuration.
 
-## Next gate: Vivado and board validation
+## Zybo Z7-10 hardware handoff (2026-12-01)
 
-The off-board baseline now has completed-race and item regressions, ARM exports,
-platform tests and deployment sources. A complete console is not yet verified.
-The first required external step is running the supplied Tcl in Vivado 2024.2.
+Vivado 2024.2 routed `system_wrapper` on XC7Z010-1 at 100 MHz. Worst setup
+slack was +0.190 ns and worst hold slack was +0.018 ns, with zero failing
+endpoints. The [hardware artifacts](../artifacts/hardware/) include the same
+bitstream inside and outside the XSA, plus timing, utilization, DRC and CDC reports.
 
-- Full Vivado validation, synthesis, implementation, utilization and timing.
+Vitis standalone Hello World passed on Cortex-A9 core 0 over UART1 at 115200.
+The [GPIO test](../hardware/tests/gpio_input.c) read AXI GPIO at 0x41200000.
+Pressing BTN0 through BTN3 individually set bits 8 through 11, and releasing
+each restored the idle reading 0x0FF. To repeat, use the test as the main
+source in the standalone Hello World application for this XSA.
+
+## Next gate: Linux boot and graphics validation
+
+Start at [deployment step 3](DEPLOYMENT.md) on a supported PetaLinux 2024.2 host.
+Boot over UART, verify framebuffer scanout, then check USB OTG host keyboard
+events (the intended gameplay controls). Run the DMA RasterIX smoke test before
+launching the game. HDMI, on-board GPU rendering and gameplay are still unverified.
+
 - Validate the project DMA driver and recipe against the PetaLinux board kernel,
   then exercise interrupts, readback, timeout recovery, and DDR visibility.
 - Build the XSA-derived Linux image/SDK and validate the deployment helper,

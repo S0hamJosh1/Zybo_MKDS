@@ -60,6 +60,9 @@ def main():
     (dest / modelpath).write_text(model, newline="\n")
     (dest / texpath).write_text(tex, newline="\n")
     (dest / attrpath).write_text(attr, newline="\n")
+    # Vivado resolves quoted includes beside the including Verilog source.
+    # Stage the whole directory so every module sees the prepared headers.
+    shutil.copytree(source / "rtl/RasterIX", dest / "rtl/RasterIX", dirs_exist_ok=True)
     prepare_effects(source, dest)
     print(f"Prepared offscreen RasterIX at {dest}")
 

@@ -17,16 +17,12 @@ module ZyboDsToon (
             cursor <= lutLast ? 0 : cursor+1'b1;
         end
     end
-    function [4:0] index;
-        input [7:0] red;
-        reg [12:0] scaled;
-        reg [13:0] quotient;
-        begin
-            scaled=red*13'd31+13'd127;
-            quotient=({1'b0,scaled}+14'd1+({1'b0,scaled}>>8))>>8;
-            index=quotient[4:0];
-        end
-    endfunction
+    // Quantize an 8-bit channel to RGB555. The division is constant at elaboration.
+    wire [4:0] redIndex [0:255];
+    genvar red;
+    generate for (red=0; red<256; red=red+1) begin : index_entry
+        assign redIndex[red] = (red*31 + 127) / 255;
+    end endgenerate
     function [23:0] expand;
         input [14:0] c;
         begin expand={c[4:0],c[4:2],c[9:5],c[9:7],c[14:10],c[14:12]}; end
@@ -36,8 +32,8 @@ module ZyboDsToon (
         reg [8:0] sum;
         begin sum={1'b0,a}+{1'b0,b}; addSat=sum[8] ? 8'hff : sum[7:0]; end
     endfunction
-    wire [4:0] currentIndex=index(primary[31:24]);
-    wire [4:0] delayedIndex=index(delayedPrimary[31:24]);
+    wire [4:0] currentIndex=redIndex[primary[31:24]];
+    wire [4:0] delayedIndex=redIndex[delayedPrimary[31:24]];
     wire [23:0] color=expand(toon[currentIndex]);
     wire [23:0] added=expand(toon[delayedIndex]);
     assign shadedPrimary=!enable ? primary :

@@ -1,8 +1,8 @@
 # Phase 2 software and Linux handoff
 
-The current workspace has no Vivado or PetaLinux installation. Scripts and
-cross-built applications are supplied; there is no tested XSA, BOOT.BIN or
-board image yet. Start with BRINGUP.md and retain UART/build reports.
+Vivado 2024.2 hardware export and standalone UART/GPIO bring-up are complete.
+Start at step 3 with [mario_zybo.xsa](../artifacts/hardware/mario_zybo.xsa).
+The Linux image, SDK and SD boot still need board validation.
 
 ## Hardware, Vitis and Linux
 

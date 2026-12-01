@@ -28,4 +28,6 @@ set_property -dict { PACKAGE_PIN J14   IOSTANDARD LVCMOS33 PULLUP true } [get_po
 # Button inputs pass through a two-flop synchronizer; debounce is in software.
 set_false_path -from [get_ports {controls[*]}] -to [get_cells -hier -filter {NAME =~ *inputs_sync*stage1_reg*}]
 # Bundled-data CDC: payload is held until ack; keep its delay below two pixel clocks.
+set_false_path -from [get_cells -hier -filter {NAME =~ *swap_cdc/inst/request_reg}] -to [get_cells -hier -filter {NAME =~ *swap_cdc/inst/req_meta_reg}]
+set_false_path -from [get_cells -hier -filter {NAME =~ *swap_cdc/inst/acknowledge_reg}] -to [get_cells -hier -filter {NAME =~ *swap_cdc/inst/ack_meta_reg}]
 set_max_delay -datapath_only 20.0 -from [get_cells -hier -filter {NAME =~ *swap_cdc*payload_reg*}] -to [get_cells -hier -filter {NAME =~ *swap_cdc*dst_address_reg* || NAME =~ *swap_cdc*dst_vsync_reg*}]

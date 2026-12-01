@@ -46,8 +46,8 @@ foreach {name width} {gpu_to_ps 64 display_to_ps 32 dma_to_ps 64} {
 ip video_clock xilinx.com:ip:clk_wiz:6.0 [list CONFIG.PRIM_IN_FREQ $cfg(logic_mhz) \
     CONFIG.CLKOUT1_REQUESTED_OUT_FREQ $cfg(pixel_mhz) CONFIG.CLKOUT2_USED true \
     CONFIG.CLKOUT2_REQUESTED_OUT_FREQ $cfg(serial_mhz) CONFIG.NUM_OUT_CLKS 2 CONFIG.USE_RESET false]
-ip logic_reset xilinx.com:ip:proc_sys_reset:5.0 [list CONFIG.C_EXT_RESET_HIGH 0]
-ip video_reset xilinx.com:ip:proc_sys_reset:5.0 [list CONFIG.C_EXT_RESET_HIGH 0]
+ip logic_reset xilinx.com:ip:proc_sys_reset:5.0 {}
+ip video_reset xilinx.com:ip:proc_sys_reset:5.0 {}
 ip irq_concat xilinx.com:ip:xlconcat:2.1 [list CONFIG.NUM_PORTS 2]
 ip const_one xilinx.com:ip:xlconstant:1.1 [list CONFIG.CONST_VAL 1 CONFIG.CONST_WIDTH 1]
 bus processing_system7_0/M_AXI_GP0 ps_axi/S00_AXI

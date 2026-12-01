@@ -84,8 +84,8 @@ source {C:/path/to/Zybo_MKDS/hardware/build.tcl}
 That script runs synthesis/implementation, writes reports, and exports the
 bitstream and XSA only after the checked setup/hold timing paths pass. Review
 the complete timing, DRC, and CDC reports before programming the board.
-No prebuilt bitstream or XSA is included because Vivado is not installed in the
-current implementation environment.
+The [verified hardware handoff](artifacts/hardware/) includes the timing-closed
+bitstream, matching XSA, and routed reports for the Zybo Z7-10.
 
 ## Offline checks
 
@@ -117,8 +117,8 @@ of Git. Decompiled source and original game assets are separate inputs.
 
 ## Next work
 
-1. Validate the Vivado design on 2024.2 and resolve Z7-10 resource/timing limits.
-2. Export the XSA; check UART/GPIO in Vitis and build the matching PetaLinux image.
+1. Start from the exported XSA. Standalone Vitis UART and onboard BTN0–BTN3 tests passed.
+2. Build the matching PetaLinux 2024.2 image and SDK (see [deployment](docs/DEPLOYMENT.md)).
 3. Run framebuffer/input diagnostics and the asset-free FPGA DMA smoke test.
 4. Test the game, save reload and audio on the board; measure FPS, DMA latency,
    presentation tearing and worst-case translucent-effect costs.

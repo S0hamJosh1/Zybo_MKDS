@@ -35,8 +35,10 @@ foreach line [split $upstream \n] {
         set src [file normalize [file join $rix top Xilinx ArtyZ7-20 synth $path]]
         if {![file exists $src]} {error "Missing RTL source: $src"}
         if {[file tail $src] eq "Dvi.v"} {continue}
-        set patched [file join $root build prepared RasterIX rtl RasterIX [file tail $src]]
-        if {[file exists $patched]} {set src $patched}
+        if {[file dirname $src] eq [file join $rix RasterIX]} {
+            set src [file join $root build prepared RasterIX rtl RasterIX [file tail $src]]
+            if {![file exists $src]} {error "Missing prepared source: $src. Run scripts/prepare_rasterix.py again."}
+        }
         add_files -norecurse $src
     }
 }

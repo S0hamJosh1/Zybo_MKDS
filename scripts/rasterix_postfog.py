@@ -37,6 +37,11 @@ def prepare_postfog(edit, dest):
                     const Vec4iColorRGBA foggedColor = texEnvTexel1;''')])
     edit('rtl/RasterIX/RasterIXCoreEF.v', [
         ('localparam STENCIL_WIDTH = 8,', 'localparam STENCIL_WIDTH = 32,'),
+        ('NR_OF_COALESCED_BEATS_STENCIL = (8 * 16)', 'NR_OF_COALESCED_BEATS_STENCIL = (STENCIL_WIDTH * 16)'),
+        ('.PIXEL_WIDTH(8)', '.PIXEL_WIDTH(STENCIL_WIDTH)'),
+        ('    wire [7 : 0]                                     m_stencil_rdata_byte;\n', ''),
+        ('    assign m_stencil_rdata = m_stencil_rdata_byte[0 +: STENCIL_WIDTH];\n', ''),
+        ('.s_frag_rdata(m_stencil_rdata_byte)', '.s_frag_rdata(m_stencil_rdata)'),
         ('.s_frag_wstrb(|m_stencil_wstrb)', '.s_frag_wstrb({(STENCIL_WIDTH/8){|m_stencil_wstrb}})')])
     edit('rtl/RasterIX/RasterIXRenderCore.v', [
         ('localparam STENCIL_WIDTH = 8,', 'localparam STENCIL_WIDTH = 32,'),
@@ -105,7 +110,7 @@ def make_wrapper(dest):
         if name=='s_frag_tcolor': expr='confFeatureEnable[13] ? s_frag_tdestinationColor:s_frag_tcolor'
         connections.append(f'        .{name}({expr})')
     body+=',\n'.join(connections)+'\n    );\n'
-    body+='    ZyboDsFog #(.USER_WIDTH('+ '+'.join(widths)+'), .DIRECT_DEPTH(1)) finalFog (\n'
+    body+='    ZyboDsFog #(.USER_WIDTH('+ '+'.join(widths)+'), .DIRECT_DEPTH(1), .FINAL_PASS(1)) finalFog (\n'
     body+='''        .aclk(aclk), .resetn(resetn),
         .s_fog_lut_axis_tvalid(fogLutValid), .s_fog_lut_axis_tready(),
         .s_fog_lut_axis_tlast(fogLutLast), .s_fog_lut_axis_tdata(fogLutData),

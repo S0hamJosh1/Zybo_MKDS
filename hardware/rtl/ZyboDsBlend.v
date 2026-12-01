@@ -11,31 +11,40 @@ module ZyboDsBlend #(
     input wire [31:0] sourceColor, destColor,
     output wire [31:0] color
 );
-    reg [31:0] stage0, stage1, stage2;
-    integer i;
-    reg [5:0] weight;
-    reg [5:0] inverseWeight;
-    reg [12:0] scaledAlpha;
-    reg [13:0] quotient;
-    reg [13:0] sum;
+    // Constant table for round(alpha * 31 / 255). All divisions are elaboration-time.
+    wire [4:0] alphaTable [0:255];
+    genvar alpha;
+    generate for (alpha=0; alpha<256; alpha=alpha+1) begin : alpha_entry
+        assign alphaTable[alpha] = (alpha*31 + 127) / 255;
+    end endgenerate
+
+    wire [4:0] quantizedAlpha = alphaTable[sourceColor[7:0]];
+    wire blend = confEnable && destColor[7:0] != 0 && quantizedAlpha != 31;
+    reg [5:0] sourceWeight, destWeight;
+    reg [23:0] sourceRgb, destRgb;
+    reg [7:0] selectedAlpha, productAlpha, outputAlpha;
     always @(posedge aclk) if (ce) begin
-        stage0 = sourceColor;
-        scaledAlpha = {5'b0,sourceColor[7:0]}*13'd31 + 13'd127;
-        // Exact division by 255 for this bounded range, using shifts/adds.
-        quotient = ({1'b0,scaledAlpha}+14'd1+{9'b0,scaledAlpha[12:8]}) >> 8;
-        weight = quotient[5:0] + 6'd1;
-        inverseWeight = 6'd32-weight;
-        if (confEnable && weight != 32 && destColor[7:0] != 0) begin
-            for (i=1;i<4;i=i+1) begin
-                sum = sourceColor[i*8 +: 8]*weight + destColor[i*8 +: 8]*inverseWeight;
-                stage0[i*8 +: 8] = sum[12:5];
-            end
-            stage0[7:0] = sourceColor[7:0] > destColor[7:0] ? sourceColor[7:0] : destColor[7:0];
-        end
-        stage1 <= stage0;
+        sourceRgb <= sourceColor[31:8];
+        destRgb <= destColor[31:8];
+        sourceWeight <= blend ? {1'b0,quantizedAlpha} + 6'd1 : 6'd32;
+        destWeight <= blend ? {1'b0,~quantizedAlpha} : 6'd0;
+        selectedAlpha <= blend && destColor[7:0] > sourceColor[7:0] ?
+                         destColor[7:0] : sourceColor[7:0];
+        productAlpha <= selectedAlpha;
+        outputAlpha <= productAlpha;
     end
-    // stage1 is the first registered result; preserve the upstream 3-cycle latency.
-    reg [31:0] delayed;
-    always @(posedge aclk) if (ce) begin delayed <= stage1; stage2 <= delayed; end
-    assign color = stage2;
+    assign color[7:0] = outputAlpha;
+
+    genvar channel;
+    generate for (channel=0; channel<3; channel=channel+1) begin : rgb_channel
+        reg [12:0] sourceProduct, destProduct;
+        wire [12:0] sum = sourceProduct + destProduct;
+        reg [7:0] outputChannel;
+        always @(posedge aclk) if (ce) begin
+            sourceProduct <= sourceRgb[channel*8 +: 8] * sourceWeight;
+            destProduct <= destRgb[channel*8 +: 8] * destWeight;
+            outputChannel <= sum[12:5];
+        end
+        assign color[8+channel*8 +: 8] = outputChannel;
+    end endgenerate
 endmodule
