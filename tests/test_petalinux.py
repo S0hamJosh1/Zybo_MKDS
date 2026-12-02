@@ -21,6 +21,11 @@ class InstallTests(unittest.TestCase):
             module.install(project)
             self.assertEqual(before, {p.relative_to(project): p.read_bytes() for p in project.rglob('*') if p.is_file()})
             self.assertIn('// custom node', main.read_text())
+            self.assertIn('/include/ "zybo-project.dtsi"', main.read_text())
+            self.assertIn('/include/ "zybo-z7-board.dtsi"', main.read_text())
+            recipe = project/'project-spec/meta-user/recipes-bsp/device-tree/device-tree.bbappend'
+            self.assertIn('file://zybo-project.dtsi', recipe.read_text())
+            self.assertIn('file://zybo-z7-board.dtsi', recipe.read_text())
             generated = main.with_name('zybo-project.dtsi')
             self.assertNotIn('/include/ "system-conf.dtsi"', generated.read_text())
             self.assertIn('zybo-controls', generated.read_text())

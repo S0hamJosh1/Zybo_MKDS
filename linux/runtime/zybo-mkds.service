@@ -1,12 +1,13 @@
 [Unit]
 Description=Mario Kart DS on Zybo
-After=local-fs.target systemd-modules-load.service
+After=local-fs.target systemd-modules-load.service systemd-udev-trigger.service
 RequiresMountsFor=/mnt/sd /var/lib/zybo-mkds
-ConditionPathExists=/dev/zybo_rix_tx
-ConditionPathExists=/dev/fb0
 
 [Service]
 Type=simple
+ExecStartPre=/sbin/modprobe zybo_rix_dma
+# Test the real FPGA transport before each automatic game launch.
+ExecStartPre=/opt/zybo-mkds/zybo_rix_smoke
 ExecStart=/opt/zybo-mkds/start-mkds
 StateDirectory=zybo-mkds
 UMask=0077
@@ -14,6 +15,7 @@ KillSignal=SIGTERM
 # Let the parent flush the save and close/reap its audio subprocess.
 KillMode=mixed
 TimeoutStopSec=15
+TimeoutStartSec=180
 Restart=no
 StandardOutput=journal
 StandardError=journal

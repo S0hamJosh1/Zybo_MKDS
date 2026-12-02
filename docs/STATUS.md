@@ -1,4 +1,4 @@
-# Phase 1 status
+# Zybo port status
 
 ## Verified offline
 
@@ -37,7 +37,8 @@
   contains 9,628,707 stereo 48 kHz frames with nonzero audio; physical sound output
   is untested. Save-transaction and synthetic evdev/drop/disconnect tests pass.
 - PetaLinux installation helper preserves existing project files, is idempotent,
-  and rejects conflicts in offline tests. Actual image/SDK builds are pending.
+  and rejects conflicts in offline tests. The XSA-derived image and SDK build
+  successfully; see the Linux handoff below.
 - Game-object symbol audit finds only explicit 16-bit wide-string bridges, with
   no direct Linux wide-character imports; mixed-ABI warnings remain visible.
 - ARM32/QEMU pixel, input/drop/disconnect and atomic-save regressions pass via
@@ -94,7 +95,7 @@
   of allocating 28 MB of stack temporaries. The DMA binary reaches the expected
   missing-device error under QEMU; DMA rendering itself is not tested there.
 
-## Implemented, awaiting build or hardware validation
+## Implemented, awaiting Linux hardware validation
 
 - Vivado 2024.2 project and block-design scripts for Z7-10.
 - Pinned RasterIX EF integration and official Zybo PS preset/pins.
@@ -118,15 +119,28 @@ source in the standalone Hello World application for this XSA.
 
 ## Next gate: Linux boot and graphics validation
 
-Start at [deployment step 3](DEPLOYMENT.md) on a supported PetaLinux 2024.2 host.
+The PetaLinux 2024.2 image, Linux 6.6.40 DMA module, matching SDK and production
+ARM game have built successfully from the board-tested hardware export.
+The SDK-built input, pixel and save tests pass under Cortex-A9 QEMU. All deployed
+executables resolve their libraries against the staged root filesystem. USB host
+support, keyboard auto-selection, persistent saves/logs and automatic startup are
+included. The startup service requires a real FPGA smoke-test pass before the game.
+
+The current 32 GB card completed full writes but failed checksum readback, even
+after reseating and restarting the built-in reader. Independent reads found
+differences beginning at byte 4,026,531,840 in the root partition. The card versus
+reader/driver cause is unresolved. At the owner's request, further card verification
+is deferred for an unverified Zybo boot trial. A successful boot alone would not
+establish storage integrity; a different card/reader and full readback remain pending.
+The private game dump, SD images and diagnostic logs stay outside Git.
+
+To reproduce the build, follow [deployment](DEPLOYMENT.md). For the board test,
 Boot over UART, verify framebuffer scanout, then check USB OTG host keyboard
 events (the intended gameplay controls). Run the DMA RasterIX smoke test before
 launching the game. HDMI, on-board GPU rendering and gameplay are still unverified.
 
-- Validate the project DMA driver and recipe against the PetaLinux board kernel,
-  then exercise interrupts, readback, timeout recovery, and DDR visibility.
-- Build the XSA-derived Linux image/SDK and validate the deployment helper,
-  SDK toolchain, driver recipe and startup service on that image.
+- Exercise DMA interrupts, readback, timeout recovery and DDR visibility on the board.
+- Validate Linux boot, USB input and the startup service on the physical board.
 - Test physical controls/stylus mapping, ALSA playback, saves across reboot,
   and measured game performance. Audio/frame pacing/save code is implemented;
   its physical operation cannot be established by QEMU or pipe tests.
@@ -141,7 +155,7 @@ launching the game. HDMI, on-board GPU rendering and gameplay are still unverifi
   scanout buffer and may tear. The CDC test alone does not prove tear-free
   rendering or absence of stale DDR transactions.
 - Alpha-slice rendering and per-frame texture uploads may be expensive. FPGA
-  fit and measured latency are needed before choosing hardware optimizations.
+  fit is established; measured board latency is needed before choosing optimizations.
 - Clang is the selected game compiler; GCC is only tested for the platform and
   model helpers. The pinned portify implementation does not emit the overlay
   section pragmas mentioned in its comments. Lifecycle evidence comes from the

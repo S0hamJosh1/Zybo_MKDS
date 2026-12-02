@@ -19,6 +19,22 @@ esac
 test -c /dev/zybo_rix_tx && test -c /dev/zybo_rix_rx || {
     echo 'Load zybo_rix_dma and pass zybo_rix_smoke before starting the game.' >&2; exit 1;
 }
+if [ "$INPUT" = auto ]; then
+    INPUT=
+    # Prefer udev's stable keyboard links; allow enumeration during boot.
+    tries=0
+    while [ -z "$INPUT" ] && [ "$tries" -lt 30 ]; do
+        for keyboard in /dev/input/by-id/*-event-kbd /dev/input/by-path/*-event-kbd; do
+            if [ -c "$keyboard" ]; then INPUT=$keyboard; break; fi
+        done
+        [ -n "$INPUT" ] && break
+        tries=$((tries + 1))
+        sleep 1
+    done
+    test -n "$INPUT" || { echo 'No USB keyboard found after 30 seconds. Connect it and restart zybo-mkds.' >&2; exit 1; }
+    echo "Keyboard: $INPUT"
+fi
+
 test -n "$INPUT$GPIO" || { echo 'Set INPUT or GPIO in the configuration first.' >&2; exit 1; }
 mkdir -p "$(dirname "$SAVE")"
 set -- "$APP" --rom "$ROM" --save "$SAVE" --fb "$FRAMEBUFFER"

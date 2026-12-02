@@ -1,0 +1,23 @@
+// Zybo Z7 board wiring, matching the Linux zynq-zybo-z7 device tree.
+// Kept separate from the generated graphics memory map.
+/ {
+    zybo_usb_phy: usb-phy {
+        #phy-cells = <0>;
+        compatible = "usb-nop-xceiv";
+        reset-gpios = <&gpio0 46 1>; // GPIO_ACTIVE_LOW
+    };
+};
+
+&usb0 {
+    status = "okay";
+    dr_mode = "host";
+    usb-phy = <&zybo_usb_phy>;
+};
+
+&gem0 {
+    phy-mode = "rgmii-id";
+    phy-handle = <&zybo_ethernet_phy>;
+    zybo_ethernet_phy: ethernet-phy@0 {
+        reg = <0>;
+    };
+};

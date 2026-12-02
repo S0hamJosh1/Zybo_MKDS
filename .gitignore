@@ -8,6 +8,8 @@
 *.bin
 *.sav
 *.dsv
+*.img
+*.img.sha256
 *.snapshot
 *.xpr
 *.jou

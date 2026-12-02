@@ -2,14 +2,15 @@
 
 Native ARM32 Mario Kart DS software and a RasterIX-based FPGA graphics system.
 Target board: **Digilent Zybo Z7-10, XC7Z010-1CLG400**.
-Target hardware tools: **Vivado 2024.2**, with matching Vitis/PetaLinux planned.
+Target tools: **Vivado, Vitis and PetaLinux 2024.2**.
 
 ## Current milestone
 
 This repository contains the native ARM32 port, RasterIX integration, scripted
 hardware design, offline regressions and Phase 2 deployment sources. It is
-**not a board-validated FPGA port yet**. The next hardware gate is the first
-Vivado 2024.2 build on the Zybo Z7-10 target.
+**not a board-validated game port yet**. Vivado timing closure and standalone
+UART/GPIO bring-up passed on the Zybo Z7-10. The XSA-derived Linux image, SDK
+and production ARM game are built; the next gate is SD boot and Linux graphics.
 
 - Pinned upstream dependencies and download/check scripts.
 - Tcl-created Vivado project and block design for the Z7-10.
@@ -19,8 +20,8 @@ Vivado 2024.2 build on the Zybo Z7-10 target.
 - Linux framebuffer/controller integration and a native game entry point.
 - Offline memory-layout, pixel conversion, screen-placement, and input tests.
 
-**Not yet verified:** Vivado project creation, IP validation, synthesis, FPGA
-resource fit, timing closure, or board booting. The US game cross-build and a
+**Not yet verified:** Linux SD boot, USB keyboard enumeration, HDMI scanout,
+FPGA DMA rendering, or gameplay on the board. The US game cross-build and a
 3,600-frame native ARM run through menus into a race passed under QEMU user mode.
 The optional offscreen RasterIX path preserves fractional alpha and supports
 shadows, toon/highlight shading and final framebuffer fog. Strict ARM/QEMU model
@@ -42,8 +43,10 @@ distinguishes this sampled run from the every-frame regressions.
 The board frontend now includes frame pacing, optional ALSA playback through
 `aplay`, controller recovery and checked atomic saves. PetaLinux installation,
 SDK configuration, an optional startup service and checked software bundling are
-provided in [the deployment guide](docs/DEPLOYMENT.md). Actual Linux image/SDK
-builds and device operation await the XSA and board. See [status](docs/STATUS.md).
+provided in [the deployment guide](docs/DEPLOYMENT.md). The SDK-built input,
+pixel and save tests pass under Cortex-A9 QEMU. The current card has failed
+readback verification and is reserved for an explicitly unverified boot trial.
+See [status and remaining validation](docs/STATUS.md).
 
 ## Get the dependencies
 
