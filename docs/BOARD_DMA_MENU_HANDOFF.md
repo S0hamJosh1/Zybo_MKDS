@@ -30,6 +30,10 @@ The candidate change in `linux/recipes-modules/zybo-rix-dma/files/zybo_rix_dma.c
 
 ## Pick up on the board
 
+The existing bitstream and SD image are sufficient for the scene probe. Run the
+game as the first graphics app after boot. An earlier failed stock smoke run
+made a later run fail at a different assertion, which complicates comparisons.
+
 1. On a fresh boot, use the serial terminal at 115200 and run:
 
    ```sh
@@ -65,6 +69,24 @@ The candidate change in `linux/recipes-modules/zybo-rix-dma/files/zybo_rix_dma.c
    exec /opt/zybo-mkds/mkds-zybo --rom "$ROM" --fb "$FRAMEBUFFER" --input "$1" --save "$dir/test.sav" --frames 900
    '
    ```
+
+## How to use the scene result
+
+- Save the UART lines beginning with `Scenes`, `Logo`, `Save` and `Engine`
+  alongside the last `frames=` line. If the logo is still active, resume with
+  `fg`, allow the frame counter to advance, then pause and probe again.
+  Two samples show whether the logo state advances or stays in a save wait.
+  The game's wait conditions are in `decomp/src/Main/Menu/logo_backup_read_and_reset.c`
+  in the mkds-android dependency.
+- If the logo scene has exited, use the reported current scene and both engines'
+  display and brightness registers to investigate the blank menu. The initial
+  framebuffer sample was taken while the process was paused at an arbitrary
+  point. It establishes the contents of that sample only.
+- For the frame-rate issue, time the 3D pass, its color readback, and
+  `gpu2d_render` individually. In `software/src/rasterix.cpp` even a supported
+  zero-polygon frame takes the render pass and color readback path. The existing
+  `render_ms` counter combines all three costs. Check clear color, alpha, and
+  fog output before trying to skip that work on empty frames.
 
 ## Reproduce the UART diagnostics
 
