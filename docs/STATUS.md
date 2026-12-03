@@ -56,7 +56,8 @@
 - Hardware Tcl passed offline syntax checks. See board results below.
 - Native ARM32 headless US build links with Clang 14, Cortex-A9/NEON hard-float.
 - Live framebuffer frontend and diagnostics also cross-compile successfully;
-  actual framebuffer, input, and audio operation still need board testing.
+  framebuffer diagnostics now pass on the board. Physical input and audio still
+  need testing.
 - Supplied USA dump runs for 3,600 frames from a fresh save under QEMU ARM user
   mode: nickname confirmation, title/menu, class/character/kart/cup selection,
   race intro, then driving. Both screens render with the software reference
@@ -117,7 +118,24 @@ Pressing BTN0 through BTN3 individually set bits 8 through 11, and releasing
 each restored the idle reading 0x0FF. To repeat, use the test as the main
 source in the standalone Hello World application for this XSA.
 
-## Next gate: Linux boot and graphics validation
+## Linux board diagnosis and next gate (2026-12-02)
+
+Linux SD boot and USB keyboard enumeration pass. The initial static HDMI image
+was traced to the simple-framebuffer node's missing parent address translation.
+The corrected device tree registers `/dev/fb0`; the user confirmed two stacked
+color gradients with black borders from the framebuffer diagnostic.
+
+The FPGA smoke test passes its earlier untextured/depth/blending checks, then
+fails on the first opaque textured triangle with zero covered pixels. Texture
+DDR contents are correct. The prepared RTL now removes the erroneous dependency
+of texture-cache fetching on bilinear filtering. The existing tracked `.bit`
+and `.xsa` still contain the old gate. See the [rebuild handoff](TEXTURE_FETCH_REBUILD.md)
+for Vivado 2024.2 commands, simulation and the required new board smoke test.
+Gameplay remains blocked on that test; the startup assertion is retained.
+
+The Verilator 5.026 texture-fetch regression reproduces zero DDR reads and a
+zero texel with the original gate. The corrected core passes with filtering
+disabled and enabled, fetching the expected opaque red texel through AXI.
 
 The PetaLinux 2024.2 image, Linux 6.6.40 DMA module, matching SDK and production
 ARM game have built successfully from the board-tested hardware export.
@@ -134,13 +152,13 @@ is deferred for an unverified Zybo boot trial. A successful boot alone would not
 establish storage integrity; a different card/reader and full readback remain pending.
 The private game dump, SD images and diagnostic logs stay outside Git.
 
-To reproduce the build, follow [deployment](DEPLOYMENT.md). For the board test,
-Boot over UART, verify framebuffer scanout, then check USB OTG host keyboard
-events (the intended gameplay controls). Run the DMA RasterIX smoke test before
-launching the game. HDMI, on-board GPU rendering and gameplay are still unverified.
+To reproduce the build, follow [deployment](DEPLOYMENT.md). After replacing the
+bitstream, run the complete DMA RasterIX smoke test before launching the game,
+then check USB keyboard events and gameplay. Diagnostic HDMI scanout is confirmed;
+textured on-board GPU rendering and gameplay are still unverified.
 
 - Exercise DMA interrupts, readback, timeout recovery and DDR visibility on the board.
-- Validate Linux boot, USB input and the startup service on the physical board.
+- Validate USB input events and successful game startup on the physical board.
 - Test physical controls/stylus mapping, ALSA playback, saves across reboot,
   and measured game performance. Audio/frame pacing/save code is implemented;
   its physical operation cannot be established by QEMU or pipe tests.

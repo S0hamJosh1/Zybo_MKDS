@@ -17,6 +17,15 @@ class MemoryLayoutTests(unittest.TestCase):
         for name, text in generator.generate(self.config).items():
             self.assertEqual((ROOT / name).read_text(), text, name)
 
+    def test_framebuffer_parent_translates_physical_addresses(self):
+        # Without the parent bus description, simplefb probes without a memory
+        # resource on the Zynq kernel even though the framebuffer reg is present.
+        tree = generator.generate(self.config)['linux/system-user.dtsi']
+        parent = tree.split('    chosen {', 1)[1].split('        framebuffer@', 1)[0]
+        self.assertIn('#address-cells = <1>;', parent)
+        self.assertIn('#size-cells = <1>;', parent)
+        self.assertIn('ranges;', parent)
+
     def test_rejects_overlapping_render_and_scanout_buffers(self):
         self.config["memory"]["scanout"] = self.config["memory"]["color0"]
         with self.assertRaisesRegex(ValueError, "Overlapping"):

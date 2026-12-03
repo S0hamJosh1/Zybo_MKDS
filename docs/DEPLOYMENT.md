@@ -1,8 +1,9 @@
 # Phase 2 software and Linux handoff
 
-Vivado 2024.2 hardware export and standalone UART/GPIO bring-up are complete.
-Start at step 3 with [mario_zybo.xsa](../artifacts/hardware/mario_zybo.xsa).
-The Linux image, SDK and SD boot still need board validation.
+Linux SD boot, USB keyboard enumeration and corrected HDMI framebuffer output
+are confirmed. The first textured FPGA smoke test exposed an RTL fetch bug;
+the existing hardware export must be rebuilt with the source fix before game
+testing. Follow the [Vivado rebuild handoff](TEXTURE_FETCH_REBUILD.md) first.
 
 ## Hardware, Vitis and Linux
 
@@ -36,7 +37,8 @@ The Linux image, SDK and SD boot still need board validation.
 The image and DMA module have built successfully against PetaLinux 2024.2's
 Linux 6.6.40 kernel. The compiled USB host, framebuffer, SD/ext4 and DMA settings
 were checked, and the FIT image embeds the exact exported device tree. Physical
-SD boot, USB enumeration, HDMI output and DMA operation still need board validation.
+SD boot, USB enumeration and HDMI diagnostics now pass on the board. Textured
+GPU rendering awaits the corrected bitstream and a complete smoke-test pass.
 See [AMD's rootfs recipe instructions](https://docs.amd.com/r/2024.2-English/ug1144-petalinux-tools-reference-guide/Adding-an-Existing-Recipe-into-the-Root-File-System).
 
 ## Matching application SDK

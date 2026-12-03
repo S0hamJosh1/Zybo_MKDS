@@ -68,6 +68,14 @@ def prepare_effects(source, dest):
     edit('rtl/RasterIX/PerFragmentPipeline.v', [('    ColorBlender #(', '    ZyboDsBlend #(')])
     prepare_stencil(edit)
     prepare_shading(edit, dest)
+    # Nearest-neighbor textures still require DDR fetches. Upstream gates both
+    # cache readers on the bilinear-filter hardware option, so our filtering=0
+    # build treats every lookup as a cache hit and samples uninitialized BRAM.
+    edit('rtl/RasterIX/RasterIXRenderCore.v', [
+        ('wire textureCacheEnableTmu0 = ENABLE_TEXTURE_FILTERING &&',
+         'wire textureCacheEnableTmu0 ='),
+        ('wire textureCacheEnableTmu1 = ENABLE_TEXTURE_FILTERING &&',
+         'wire textureCacheEnableTmu1 =')])
     # Use the warning spelling supported by Ubuntu 22.04's Verilator 4 as well
     # as current releases. Simulation/synthesis logic is unchanged.
     edit('rtl/RasterIX/AttributeInterpolationX.v', [

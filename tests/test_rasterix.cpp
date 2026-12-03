@@ -87,6 +87,13 @@ int main(int argc,char **argv) {
     for (unsigned i=0;i<64;i++) { unsigned c = i%8<4 ? 0x801f : 0x001f; f->vram[i*2]=c; f->vram[i*2+1]=c>>8; }
     for(unsigned i=0;i<3;i++) { f->frame3d.vertices[i].s=16; f->frame3d.vertices[i].t=16; }
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    if ((out[40*256+50]>>24)!=31 || (out[40*256+50]&255)<=240) {
+        unsigned covered=0;
+        for (auto value:out) if (value>>24) ++covered;
+        std::fprintf(stderr,
+            "Opaque texture test: expected red/alpha31, pixel=%08x, adjacent=%08x, covered=%u\n",
+            out[40*256+50], out[40*256+51], covered);
+    }
     assert((out[40*256+50]>>24)==31 && (out[40*256+50]&255)>240);
     for(unsigned i=0;i<3;i++) f->frame3d.vertices[i].s=6*16;
     assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);

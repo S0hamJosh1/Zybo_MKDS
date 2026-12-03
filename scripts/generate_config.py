@@ -61,6 +61,9 @@ def generate(config):
         }};
     }};
     chosen {{
+        #address-cells = <1>;
+        #size-cells = <1>;
+        ranges;
         framebuffer@{base + number(m['scanout']):x} {{
             compatible = "simple-framebuffer";
             reg = <0x{base + number(m['scanout']):x} 0x{frame_size:x}>;
