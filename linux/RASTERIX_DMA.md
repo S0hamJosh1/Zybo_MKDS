@@ -8,8 +8,10 @@ The driver exposes `/dev/zybo_rix_tx` and `/dev/zybo_rix_rx` with mode 0600.
 Each channel has three 1 MiB coherent DMA buffers, an exclusive open, and one
 outstanding transfer. Its fixed-width ioctl ABI verifies version, count, and
 size before mapping. Bounds, alignment, mmap length, and unknown ioctl numbers
-are checked. Waits have a three-second timeout; timeout, interruption, and close
-terminate/synchronize the DMA channel before reuse. Errors stop the renderer.
+are checked. Waits have a three-second timeout. A timed-out or interrupted wait
+terminates and synchronizes the pending transfer. Closing a channel does the
+same when a transfer is outstanding. Closing an idle channel leaves it ready
+for the next renderer. Errors stop the renderer.
 This board driver is intended for a static boot device tree; dynamic overlay
 removal/hot-unplug while mappings exist is not supported. Sysfs bind/unbind is
 disabled. Do not unload the module or reprogram the FPGA while the app runs.

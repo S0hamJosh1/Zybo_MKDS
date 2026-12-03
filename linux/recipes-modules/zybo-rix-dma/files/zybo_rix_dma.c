@@ -44,8 +44,12 @@ static int rix_release(struct inode *inode, struct file *file)
 {
     struct rix_channel *c = file->private_data;
     mutex_lock(&c->lock);
-    dmaengine_terminate_sync(c->dma);
-    c->pending = false;
+    /* A successful WAIT already drained the transfer. Leave idle DMA alone
+     * so the next renderer can reopen the channel and receive its first frame. */
+    if (c->pending) {
+        dmaengine_terminate_sync(c->dma);
+        c->pending = false;
+    }
     mutex_unlock(&c->lock);
     atomic_set(&c->opened, 0);
     return 0;

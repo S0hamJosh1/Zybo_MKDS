@@ -1,5 +1,9 @@
 # Zybo port status
 
+The [December 2 board handoff](BOARD_DMA_MENU_HANDOFF.md) records a hardware smoke
+pass with DMA channels held open, the stock driver's restart timeout, and the
+unresolved game startup screen on the Zybo.
+
 ## Verified offline
 
 - Complete 50cc Mushroom Cup regression: **60,000 simulation frames**, normal
