@@ -128,9 +128,9 @@ color gradients with black borders from the framebuffer diagnostic.
 The FPGA smoke test passes its earlier untextured/depth/blending checks, then
 fails on the first opaque textured triangle with zero covered pixels. Texture
 DDR contents are correct. The prepared RTL now removes the erroneous dependency
-of texture-cache fetching on bilinear filtering. The existing tracked `.bit`
-and `.xsa` still contain the old gate. See the [rebuild handoff](TEXTURE_FETCH_REBUILD.md)
-for Vivado 2024.2 commands, simulation and the required new board smoke test.
+of texture-cache fetching on bilinear filtering. The rebuilt bitstream and XSA from `133707f` passed routed timing.
+See the [hardware handoff](TEXTURE_FETCH_REBUILD.md) for hashes, boot-image packaging
+and the required on-board smoke test.
 Gameplay remains blocked on that test; the startup assertion is retained.
 
 The Verilator 5.026 texture-fetch regression reproduces zero DDR reads and a

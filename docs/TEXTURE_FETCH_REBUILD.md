@@ -20,9 +20,23 @@ retaining the TMU-enable and texture-source conditions. This patches the prepare
 RTL used by Vivado; pinned upstream files remain unchanged. Bilinear hardware
 remains disabled in the board configuration.
 
-**The checked-in bitstream and XSA predate this fix. A new Vivado build and board
-smoke-test pass are required before starting the game.** This workstation has no
-Vivado installation. Simulation does not establish fit, timing, or gameplay.
+## Verified hardware export (2026-12-02)
+
+Vivado 2024.2 built a fresh project from RTL revision `133707f`. At 100 MHz the
+routed design has +0.017 ns worst setup slack and +0.022 ns worst hold slack,
+with zero failing endpoints. Bitstream DRC completed with zero errors. The CDC
+summary classifies all reported endpoints as safe. The reports retain the warnings.
+
+The standalone bitstream matches the implementation output and the bitstream
+inside the XSA byte for byte. The configuration payload differs from the prior
+export. SHA-256 values for the files in `artifacts/hardware/` follow.
+
+- `mario_zybo.bit`: `0575c8125a87e50568c3713dce956c4e90a650caa4b66149d8d5a8c277bbc6a7`
+- `mario_zybo.xsa`: `f181e48c2885632ff091c5b8345626e6187398dcde1e577e5cae6f709ce6a7f2`
+
+**Next:** import this XSA and package a fresh BOOT.BIN. Follow the Linux/SD
+steps below to preserve the working framebuffer DTB and run the on-board DMA
+smoke test before enabling game startup.
 
 ## Nikhil: rebuild with Vivado 2024.2
 

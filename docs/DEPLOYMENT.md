@@ -2,8 +2,8 @@
 
 Linux SD boot, USB keyboard enumeration and corrected HDMI framebuffer output
 are confirmed. The first textured FPGA smoke test exposed an RTL fetch bug;
-the existing hardware export must be rebuilt with the source fix before game
-testing. Follow the [Vivado rebuild handoff](TEXTURE_FETCH_REBUILD.md) first.
+the rebuilt hardware export includes the fix. Use its XSA and bitstream to
+package the next BOOT.BIN, then follow the [board retest](TEXTURE_FETCH_REBUILD.md#linuxsd-follow-up-after-the-new-hardware-export).
 
 ## Hardware, Vitis and Linux
 
@@ -38,7 +38,7 @@ The image and DMA module have built successfully against PetaLinux 2024.2's
 Linux 6.6.40 kernel. The compiled USB host, framebuffer, SD/ext4 and DMA settings
 were checked, and the FIT image embeds the exact exported device tree. Physical
 SD boot, USB enumeration and HDMI diagnostics now pass on the board. Textured
-GPU rendering awaits the corrected bitstream and a complete smoke-test pass.
+GPU rendering awaits a board run with the newly packaged BOOT.BIN and a complete smoke-test pass.
 See [AMD's rootfs recipe instructions](https://docs.amd.com/r/2024.2-English/ug1144-petalinux-tools-reference-guide/Adding-an-Existing-Recipe-into-the-Root-File-System).
 
 ## Matching application SDK
