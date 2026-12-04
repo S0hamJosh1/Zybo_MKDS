@@ -41,7 +41,7 @@ int zybo_audio_open(ZyboAudio *a, const char *device) {
 }
 
 unsigned zybo_audio_frame_samples(ZyboAudio *a) {
-    // 59.826 Hz simulation clock, matching guest_set_vblank_rate(59826).
+    // The guest's virtual clock and the host frame pacer both use 59.826 Hz.
     a->remainder += 48000000u;
     unsigned samples = a->remainder / 59826u;
     a->remainder %= 59826u;

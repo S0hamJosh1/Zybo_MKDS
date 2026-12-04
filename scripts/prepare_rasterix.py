@@ -6,9 +6,35 @@ from rasterix_effects import prepare_effects
 
 ROOT = Path(__file__).resolve().parents[1]
 
+def patch_vertex_batch(header, source):
+    header = replace_once(header, '    bool drawObj(const RenderObj& obj);', '''    bool drawObj(const RenderObj& obj);
+    // Predecoded attributes avoid immediate-mode queues and generic array fetch.
+    bool drawVertices(tcb::span<const VertexParameter> vertices, DrawMode mode);''')
+    source = replace_once(source, 'bool VertexPipeline::updatePipeline()', '''bool VertexPipeline::drawVertices(tcb::span<const VertexParameter> vertices, DrawMode mode)
+{
+    updateGlobalElementContext();
+    if (!updatePipeline()) return false;
+    m_primitiveAssembler.setDrawMode(mode);
+    m_primitiveAssembler.setExpectedPrimitiveCount(vertices.size());
+    for (std::size_t i = 0; i < RenderConfig::TMU_COUNT; ++i)
+        m_elementLocalData.tmuEnabled[i] = m_renderer.featureEnable().getEnableTmu(i);
+    m_renderer.setElementLocalContext(m_elementLocalData);
+    m_renderer.drawNewElement();
+    for (const auto& vertex : vertices)
+        if (!m_renderer.pushVertex(vertex)) return false;
+    return true;
+}
+
+bool VertexPipeline::updatePipeline()''')
+    return header, source
+
+
 def main():
     source = ROOT / "third_party/RasterIX"
     dest = ROOT / "build/prepared/RasterIX"
+    vertex_header = Path("lib/gl/vertexpipeline/VertexPipeline.hpp")
+    vertex_source = Path("lib/gl/vertexpipeline/VertexPipeline.cpp")
+    batch_header, batch_source = patch_vertex_batch((source / vertex_header).read_text(), (source / vertex_source).read_text())
     path = Path("lib/gl/renderer/Renderer.cpp")
     text = (source / path).read_text()
     text = replace_once(text, '    setColorBufferAddress(RenderConfig::COLOR_BUFFER_LOC_1);',
@@ -60,6 +86,8 @@ def main():
     (dest / modelpath).write_text(model, newline="\n")
     (dest / texpath).write_text(tex, newline="\n")
     (dest / attrpath).write_text(attr, newline="\n")
+    (dest / vertex_header).write_text(batch_header, newline="\n")
+    (dest / vertex_source).write_text(batch_source, newline="\n")
     # Vivado resolves quoted includes beside the including Verilog source.
     # Stage the whole directory so every module sees the prepared headers.
     shutil.copytree(source / "rtl/RasterIX", dest / "rtl/RasterIX", dirs_exist_ok=True)

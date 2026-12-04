@@ -1,8 +1,27 @@
 # Zybo port status
 
-The [December 2 board handoff](BOARD_DMA_MENU_HANDOFF.md) records a hardware smoke
-pass with DMA channels held open, the stock driver's restart timeout, and the
-unresolved game startup screen on the Zybo.
+The board is shut down for Nikhil's bitstream handoff. The
+[final December 4 source checkpoint](BOARD_CLOCK_FIX.md#final-source-handoff-december-4)
+includes later compositor, frame-overlap, texture-cache and vertex-submission
+work plus profiling/benchmark tools. All 19 Python tests and five RasterIX-model
+CTest checks passed at handoff. The earlier installed executable hashes below
+do not identify this final source checkpoint; rebuild before comparing it.
+
+The [December 4 board update](BOARD_CLOCK_FIX.md) records a replacement card
+passing complete 4 GiB image readback and a lockstep clock fix that lets the
+FPGA game reach an interactive menu, including after installation and reboot.
+The follow-up added stage timings, texture reuse and faster CPU layer ordering.
+The updated default executable reaches a visually confirmed race; sampled
+driving is around 13 FPS, and matching title samples improved from 11.7 to
+15.0 FPS. Later experimental builds, installed alongside that default, have
+visually confirmed races and sampled 19–23 FPS in different scenes. The
+fixed-frame tests in the board update isolate the measured gains; **60 FPS
+has not been reached**. A smaller-command-batch experiment is built but still
+awaits hardware testing. The board was cleanly powered off after the replay
+tests; automatic startup remains masked. A full on-board race finish remains
+unverified. The stock
+DMA driver's restart timeout and candidate fix from the
+[December 2 handoff](BOARD_DMA_MENU_HANDOFF.md) remain separate pending work.
 
 ## Verified offline
 

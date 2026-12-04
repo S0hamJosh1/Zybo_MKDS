@@ -1,5 +1,10 @@
 # Zybo board handoff, December 2, 2026
 
+**Update:** the [December 4 investigation](BOARD_CLOCK_FIX.md) identified a
+starved save worker and fixed startup with a virtual guest clock. The replacement
+SD image passed readback, and the menu/input worked after reboot. The observations
+below are the earlier baseline; the DMA restart fix remains pending.
+
 **Next experiment:** capture the startup scene from the paused FPGA game using the UART scene probe below. The board showed the Nintendo logo and kept presenting frames, but never reached a visible menu or race during testing. Slow rendering and the startup display problem both need investigation.
 
 ## Tested setup

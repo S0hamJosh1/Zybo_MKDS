@@ -8,6 +8,22 @@
 #include <cstdlib>
 #include <memory>
 #include <vector>
+#include <string>
+// Compare predecoded vertices with immediate mode for each successful frame.
+static int render_checked(ZyboRasterix *ctx,const FrameSnapshot *f,uint32_t *out,char *why,unsigned size) {
+    int result=zybo_rix_render(ctx,f,out,why,size);
+    if(result==1) {
+        const char *original=std::getenv("MKDS_IMMEDIATE_MODE");
+        std::string saved=original?original:"";
+        if(original) unsetenv("MKDS_IMMEDIATE_MODE"); else setenv("MKDS_IMMEDIATE_MODE","1",1);
+        std::vector<uint32_t> other(256*192);
+        int compared=zybo_rix_render(ctx,f,other.data(),why,size);
+        if(original) setenv("MKDS_IMMEDIATE_MODE",saved.c_str(),1); else unsetenv("MKDS_IMMEDIATE_MODE");
+        assert(compared==1 && !std::memcmp(out,other.data(),other.size()*sizeof(uint32_t)));
+    }
+    return result;
+}
+#define zybo_rix_render render_checked
 // Display-side VRAM mapping constants needed by the upstream texture decoder.
 extern "C" {
 uint8_t *g_vram_banks = nullptr;
@@ -121,6 +137,31 @@ int main(int argc,char **argv) {
         assert((out[40*256+50]>>24)==a);
         if(a) assert((out[40*256+50]&255)>240);
     }
+    // Reusing resident textures must preserve the entire image. Changes to
+    // palette contents or VRAM bank mappings must invalidate unchanged keys.
+    ref=out;
+    for(unsigned repeat=0;repeat<3;++repeat) {
+        assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+        assert(out==ref);
+    }
+    f->vram[0x80000]=0xe0; f->vram[0x80001]=3; // same palette address, now green
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(((out[40*256+50]>>8)&255)>240 && (out[40*256+50]&255)==0);
+    f->vramcnt[4]=0; f->vramcnt[5]=0x83; // palette slot zero now bank F
+    f->vram[0x90000]=0; f->vram[0x90001]=0x7c;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert(((out[40*256+50]>>16)&255)>240 && ((out[40*256+50]>>8)&255)==0);
+    f->vramcnt[0]=0; f->vramcnt[1]=0x83; // texture slot zero now bank B
+    std::fill(f->vram+0x20000,f->vram+0x20040,uint8_t(249));
+    f->vram[0x90002]=31;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]&255)>240 && ((out[40*256+50]>>16)&255)==0);
+    // Unsupported frames and disappearing textures release the cache safely.
+    f->frame3d.polygons[0].attr=0;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==0);
+    f->frame3d.polygons[0].attr=31u<<16;
+    assert(zybo_rix_render(ctx,f.get(),out.data(),why,sizeof(why))==1);
+    assert((out[40*256+50]&255)>240);
     // Mirror a 512x8 direct texture into 1024x8. Upload must not overrun the
     // upstream texture object's old nine-entry mip-level array.
     std::memset(f.get(),0,sizeof(*f)); triangle(*f,0,31,31,31);
