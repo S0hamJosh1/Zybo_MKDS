@@ -16,6 +16,12 @@ fi
 stage=$(cat build/linux-stage-path.txt)
 rix="$stage/third_party/RasterIX/rtl/RasterIX"
 patched="$stage/build/prepared/RasterIX/rtl/RasterIX"
+"${iv[@]}" -g2012 -s tb_texture_invalidate -o build/texture_invalidate_old.vvp \
+    "$rix/TextureCacheDirectMappedController.v" tests/tb_texture_invalidate.sv
+"$vv" build/texture_invalidate_old.vvp +BASELINE
+"${iv[@]}" -g2012 -s tb_texture_invalidate -o build/texture_invalidate.vvp \
+    "$patched/TextureCacheDirectMappedController.v" tests/tb_texture_invalidate.sv
+"$vv" build/texture_invalidate.vvp
 "${iv[@]}" -g2012 -I "$patched" -I "$rix" -s tb_ds_stencil -o build/ds_stencil.vvp \
     hardware/rtl/ZyboDsBlend.v hardware/rtl/ZyboDsFog.v tests/tb_ds_stencil.v "$patched/PerFragmentPipeline.v" \
     "$rix/../Float/rtl/float/ValueDelay.v" "$rix/TestFunc.v" "$rix/StencilOp.v" "$rix/LogicOp.v"

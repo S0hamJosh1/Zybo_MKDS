@@ -348,3 +348,38 @@ ownership, buffer sizes, invalid chunk settings, RX and teardown. RasterIX
 model frames compare batched and immediate submission pixel-for-pixel.
 The final local run passed all five CTest targets and all 19 Python tests.
 SDK builds completed with the existing mixed-width wchar_t linker warnings.
+
+### FPGA texture-cache candidate, December 4
+
+Built with Vivado 2024.2 on top of `e2d5fb3` for the same 100 MHz fabric
+clock. The old controller walked 256 cache lines after a texture page-table
+write. The candidate clears a separate vector of valid bits in one clock.
+Tags stay in distributed memory. A fixed-backpressure test measured 262
+cycles from remap to completed read on the old controller and 13 on this
+build. Both passed the same reset, hit, miss and conflict checks. The full
+RenderCore simulation also remapped the same virtual texel between two DDR
+pages and returned both expected colors in both filtering configurations.
+
+Routed setup slack was +0.423 ns and hold slack +0.006 ns, with zero failing
+endpoints. The design used 13,973 LUTs, 16,854 flip-flops, 18 BRAM tiles and
+12 DSPs. The XSA embeds the exact exported bitstream.
+
+| File | SHA-256 |
+| --- | --- |
+| `artifacts/hardware/mario_zybo.bit` | `033003c8ecfaa3bc4a9a5c43a85d5b44c63657397c19441881cd9c327d6e045b` |
+| `artifacts/hardware/mario_zybo.xsa` | `7de1e55847300232fe7560e846a1ce47c5a6b88484f195e6dbad6330ec5453b0` |
+| Local `build/sd-retest/BOOT.BIN` | `defe82afec9e78f3786835623d85831bd3684d8438511f008fb17a56aaa8a76b` |
+
+The staged boot image derives from the working card image identified above.
+Bootgen generated the PL payload. Readback matched the reference at every
+byte outside that partition. Board replay and race measurements are pending.
+
+For a comparison that isolates the hardware change, cold boot with the game
+service masked and use the same benchmark executable, frame 1453 and default
+command-buffer size as the baseline. As root, load `zybo_rix_dma`, then run
+`zybo_rix_bench /opt/zybo-mkds/profile-frame.bin 40` from the installed tool
+directory (prefix the executable with `./` when running from that directory).
+Check both `exact_batch_pixels=PASS` and `original_capture_pixels=PASS`.
+Compare the batched wall time with 39.221 ms and immediate with 44.137 ms.
+Reboot before handing DMA to the game and sample the same race scene with
+the same game build. The saved fast6 driving sample was 22.83 FPS.

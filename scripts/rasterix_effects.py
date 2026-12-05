@@ -19,6 +19,41 @@ def prepare_effects(source, dest):
         target.write_text(text, newline='\n')
         edited.add(path)
 
+    # Page-table writes invalidate every cached virtual texel. Keep tags in
+    # unreset RAM and clear only the valid bits, in parallel, on a map change.
+    edit('rtl/RasterIX/TextureCacheDirectMappedController.v', [
+        ('reg [TAG_ENTRY_WIDTH - 1 : 0]   rTagEntries [0 : CACHE_LINES - 1];',
+         'reg [TAG_WIDTH - 1 : 0] rTags [0 : CACHE_LINES - 1];\n    reg [CACHE_LINES - 1 : 0] rValid;'),
+        ('    reg [INDEX_WIDTH - 1 : 0]       rI;', ''),
+        ("rI <= { INDEX_WIDTH { 1'b0 } };\n            rSkidValid <= 1'b0;",
+         "rValid <= 0;\n            rSkidValid <= 1'b0;"),
+        ("""                rInvalidate <= 1'b1;
+                if (rI != { INDEX_WIDTH { 1'b1 } })
+                begin
+                    rI <= rI + 1'b1;
+                    rTagEntries[rI] <= { TAG_ENTRY_WIDTH { 1'b0 } };
+                end
+                else
+                begin
+                    rTagEntries[rI] <= { TAG_ENTRY_WIDTH { 1'b0 } };
+                    rInvalidate <= 1'b0;
+                    rI <= { INDEX_WIDTH { 1'b0 } };
+                    s_tc_ready <= !rSkidValid;
+                end""",
+         """                rValid <= 0;
+                rInvalidate <= 1'b0;
+                s_tc_ready <= !rSkidValid;"""),
+        ("""                if (m_tc_valid && m_tc_ready)
+                begin
+                    m_tc_valid <= 1'b0;""",
+         """                if (m_tc_valid && m_tc_ready)
+                begin
+                    rLoadLinePending <= 1'b0;
+                    m_tc_valid <= 1'b0;"""),
+        ('TagMatch(rTagEntries[GetIndexFromAddress(wAddr)], wAddr)',
+         'TagMatch({rValid[GetIndexFromAddress(wAddr)], rTags[GetIndexFromAddress(wAddr)]}, wAddr)'),
+        ("rTagEntries[GetIndexFromAddress(wAddr)] <= { 1'b1, GetTagFromAddress(wAddr) };",
+         "rValid[GetIndexFromAddress(wAddr)] <= 1'b1;\n                    rTags[GetIndexFromAddress(wAddr)] <= GetTagFromAddress(wAddr);")])
     edit('lib/gl/renderer/softwarerasterizer/SoftwareRasterizationInstance.hpp', [
         ('Framebuffer<uint16_t> m_colorBuffer', 'Framebuffer<uint32_t> m_colorBuffer')])
     edit('lib/gl/renderer/softwarerasterizer/SoftwareRasterizerHelpers.hpp', [
