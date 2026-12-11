@@ -89,7 +89,7 @@ These captures are from the **December 9 diagnostic/ILA build**, restored to the
 </p>
 
 <p align="center">
-  <sub>Figure-8 Circuit, captured directly from the Zybo framebuffer on December 10, 2026. W-fog v2 hardware with the minimap fix, before the diagnostic-bitstream rollback.</sub>
+  <sub>Figure-8 Circuit, captured directly from the Zybo framebuffer.</sub>
 </p>
 
 ## Build and run
