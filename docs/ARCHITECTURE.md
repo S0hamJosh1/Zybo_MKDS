@@ -1,4 +1,8 @@
-# Initial hardware/software contract
+# Hardware/software architecture
+
+This document describes the platform interfaces. For the tested build and
+current board milestone, see [hardware results](HARDWARE_RESULTS.md) and
+[project status](STATUS.md).
 
 The design uses the Zybo processing system's existing 1 GiB DDR memory. It does
 not instantiate a separate external SDRAM controller in FPGA logic.
@@ -27,8 +31,9 @@ audio is not implemented.
 
 Renderer configuration: external framebuffer, one TMU, 8 KiB texture cache,
 18-bit fixed-point interpolation, no mipmapping/filtering initially. Depth,
-stencil and fog remain enabled. Actual fit in the XC7Z010 is unknown until
-Vivado runs. Clock target is 100 MHz, not a measured result.
+stencil and fog remain enabled. The December 9 diagnostic build fits the XC7Z010
+at a constrained 100 MHz logic clock, with positive reported setup/hold slack.
+Resource usage and remaining methodology warnings are in the hardware results.
 
 The derived display wrapper keeps the upstream framebuffer reader. A separate
 bundled-data handshake holds the renderer's address stable while synchronizing
@@ -52,7 +57,9 @@ assume that uio0 is this controller. Inspect `/sys/class/uio/uio*/name` first.
 USB keyboard evdev input can be used independently: arrows, Z/X, A/S shoulders,
 C/V for X/Y, Enter/Right Shift for Start/Select, Escape to quit. I/J/K/L position
 a virtual stylus and Space touches. The current baseline does not draw a stylus
-cursor; controller-only menu coverage remains to be tested.
+cursor; controller-only menu coverage remains to be tested. USB keyboard control
+has been exercised in races. The frontend reopens a disconnected input device,
+but recurring USB enumeration failures remain an unresolved board issue.
 
 ## Execution
 
@@ -61,9 +68,11 @@ reference backend uses the upstream snapshot API at its frame barrier, renders
 3D, calls the original 2D compositor, writes the framebuffer, and releases the
 next game frame. Rendered FPS is measured separately from HDMI refresh.
 
-This baseline can slow the simulation when rendering misses its budget. It is a
-correctness/bring-up path, not the final presentation scheduler. Audio output
-and optimized frame scheduling are pending.
+The current game frontend uses lockstep guest-time scheduling so a slow rendered
+frame does not drive the guest into an unbounded VBlank catch-up loop. Frame
+pacing and optional ALSA playback through `aplay` are implemented; rendered game
+FPS remains below the 60 FPS target. The [startup clock investigation](BOARD_CLOCK_FIX.md)
+records the scheduling change and its board validation.
 
 The optional RasterIX path substitutes offscreen RGBA8888/stencil rendering for
 the 3D stage on supported frames, then reuses that same compositor and capture

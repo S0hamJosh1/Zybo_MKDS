@@ -1,9 +1,13 @@
-# Phase 2 software and Linux handoff
+# Software and Linux deployment
 
-Linux SD boot, USB keyboard enumeration and corrected HDMI framebuffer output
-are confirmed. The first textured FPGA smoke test exposed an RTL fetch bug;
-the rebuilt hardware export includes the fix. Use its XSA and bitstream to
-package the next BOOT.BIN, then follow the [board retest](TEXTURE_FETCH_REBUILD.md#linuxsd-follow-up-after-the-new-hardware-export).
+Linux SD boot, HDMI output, FPGA rendering, and keyboard-controlled gameplay
+have been demonstrated on the board. The final December 10 test returned to the
+December 9 diagnostic bitstream with newer software fixes. See [project status](STATUS.md)
+and [hardware results](HARDWARE_RESULTS.md) for that configuration.
+
+This guide describes building and packaging a matching hardware/Linux/software
+set. Earlier bring-up notes below retain the context of their original tests;
+they are not a statement that gameplay is still awaiting first validation.
 
 ## Hardware, Vitis and Linux
 
@@ -38,7 +42,8 @@ The image and DMA module have built successfully against PetaLinux 2024.2's
 Linux 6.6.40 kernel. The compiled USB host, framebuffer, SD/ext4 and DMA settings
 were checked, and the FIT image embeds the exact exported device tree. Physical
 SD boot, USB enumeration and HDMI diagnostics now pass on the board. Textured
-GPU rendering awaits a board run with the newly packaged BOOT.BIN and a complete smoke-test pass.
+GPU rendering subsequently passed board smoke tests and reached gameplay; see
+the [December 9–10 board tests](BOARD_TEST_20261209.md).
 See [AMD's rootfs recipe instructions](https://docs.amd.com/r/2024.2-English/ug1144-petalinux-tools-reference-guide/Adding-an-Existing-Recipe-into-the-Root-File-System).
 
 ## Matching application SDK

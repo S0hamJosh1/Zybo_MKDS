@@ -4,3 +4,4 @@
 *.pdf binary
 *.nds binary
 *.adding binary
+docs/images/diagnostic-build/placement*.svg linguist-generated=true

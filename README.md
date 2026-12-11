@@ -1,142 +1,173 @@
-# Mario Kart DS on Zybo Z7-10
+<h1 align="center">Mario Kart DS on FPGA</h1>
 
-Native ARM32 Mario Kart DS software and a RasterIX-based FPGA graphics system.
-Target board: **Digilent Zybo Z7-10, XC7Z010-1CLG400**.
-Target tools: **Vivado, Vitis and PetaLinux 2024.2**.
+<p align="center">
+  Native ARM32 game code · RasterIX graphics · Digilent Zybo Z7-10
+</p>
 
-## Current milestone
+<p align="center">
+  <img src="docs/images/badges/zynq.svg" alt="Zynq-7000" height="28" /> &nbsp;
+  <img src="docs/images/badges/languages.svg" alt="C / C++ / Verilog" height="28" /> &nbsp;
+  <img src="docs/images/badges/linux.svg" alt="Linux" height="28" /> &nbsp;
+  <img src="docs/images/badges/vivado.svg" alt="Vivado 2024.2" height="28" />
+</p>
 
-This repository contains the native ARM32 port, RasterIX integration, scripted
-hardware design, offline regressions and Phase 2 deployment sources. It is
-**not a board-validated game port yet**. Vivado timing closure and standalone
-UART/GPIO bring-up passed on the Zybo Z7-10. The XSA-derived Linux image, SDK
-and production ARM game are built; the next gate is SD boot and Linux graphics.
+<p align="center">
+  <a href="#hardware">Hardware</a> ·
+  <a href="#vivado-reports">Vivado reports</a> ·
+  <a href="#build-and-run">Build & run</a> ·
+  <a href="docs/README.md">Documentation</a>
+</p>
 
-- Pinned upstream dependencies and download/check scripts.
-- Tcl-created Vivado project and block design for the Z7-10.
-- RasterIX external-framebuffer configuration, AXI DMA, shared DDR layout,
-  RGB565 HDMI/DVI output, and controller GPIO.
-- A tested frame-swap clock-domain handshake.
-- Linux framebuffer/controller integration and a native game entry point.
-- Offline memory-layout, pixel conversion, screen-placement, and input tests.
+Mario Kart DS running on a **Zybo Z7-10**, with the game executing natively on the Zynq ARM processor and its 3D graphics rendered by a RasterIX-based FPGA pipeline. Linux handles the platform services; the CPU composes the two DS screens for output through the board's HDMI connector.
 
-**Not yet verified:** Linux SD boot, USB keyboard enumeration, HDMI scanout,
-FPGA DMA rendering, or gameplay on the board. The US game cross-build and a
-3,600-frame native ARM run through menus into a race passed under QEMU user mode.
-The optional offscreen RasterIX path preserves fractional alpha and supports
-shadows, toon/highlight shading and final framebuffer fog. Strict ARM/QEMU model
-tests rendered **7,801 snapshots across race quit/re-entry**, including **1,304
-fog-enabled snapshots**, and **3,601 snapshots after save reload**, with zero
-fallback. Toon is covered by synthetic tests; these game runs did not use it.
-The completed-race regression adds **18,001 every-frame snapshots**, and the
-rare-item regression adds **10,001**, both with zero fallback and real game
-toon/highlight coverage. Test-only CPU steering leaves laps and finishes to the
-game. Rare-item grants are explicitly logged and excluded from the board app.
-Model tests, fragment RTL simulations and full-core elaboration also pass. See
-[RasterIX validation and remaining limits](docs/RASTERIX.md).
+**Board milestone reached.** SD boot, FPGA rendering, keyboard input, and driving in a race have been demonstrated on hardware. This remains a work in progress: 60 FPS is not reached, and intermittent USB disconnects and rendering compatibility still need work. [Board-test notes →](docs/BOARD_TEST_20261209.md)
 
-A **60,000-frame full-cup test** completed all four 50cc Mushroom Cup races,
-the gold-trophy screen and a return to racing. Its 4,296 sampled/capture renders
-also had zero fallback. [Recorded gameplay evidence](docs/gameplay-validation.json)
-distinguishes this sampled run from the every-frame regressions.
+<p align="center">
+  <a href="docs/images/diagnostic-build/placement.svg">
+    <img src="docs/images/diagnostic-build/placement.png" alt="Implemented XC7Z010 design, colored by hierarchy: RasterIX GPU, AXI DMA, performance ILA, display, and control logic" width="900" />
+  </a>
+</p>
 
-The board frontend now includes frame pacing, optional ALSA playback through
-`aplay`, controller recovery and checked atomic saves. PetaLinux installation,
-SDK configuration, an optional startup service and checked software bundling are
-provided in [the deployment guide](docs/DEPLOYMENT.md). The SDK-built input,
-pixel and save tests pass under Cortex-A9 QEMU. The current card has failed
-readback verification and is reserved for an explicitly unverified boot trial.
-See [status and remaining validation](docs/STATUS.md).
+<p align="center">
+  <sub>The working diagnostic build, placed and routed. Rendered with <a href="https://github.com/rardino/fpga-design-implview">fpga-design-implview</a>. Click for the vector image.</sub>
+</p>
 
-## Get the dependencies
+## Hardware
 
-Requires Git and Python 3.10 or newer:
+The design splits the work across the Zynq processing system and programmable logic:
+
+- **ARM + Linux:** native game execution, input, texture preparation, 2D composition, and presentation.
+- **FPGA:** RasterIX 3D rendering, AXI command transport, display scanout, and synchronized controller inputs.
+- **Shared DDR:** command buffers, textures, color/depth/stencil buffers, and the final RGB565 display buffer.
+
+The target is **XC7Z010-1CLG400**, with a **100 MHz** logic clock and **640 × 480** video output. The two **256 × 192** DS screens are stacked in the output frame. Display refresh and rendered game FPS are separate measurements.
+
+[![Vivado system block diagram showing the ARM processing system, RasterIX, AXI DMA, shared-memory interfaces, display, and ILA](docs/images/diagnostic-build/block-design.png)](docs/images/diagnostic-build/block-design.png)
+
+<sub>Actual Vivado block design for the diagnostic build. Open the image to inspect the connections.</sub>
+
+## Vivado reports
+
+These captures are from the **December 9 diagnostic/ILA build**, restored to the SD card on December 10. They include the performance ILA and debug hub. The later W-fog v2 experiment is documented separately; its results are not substituted here.
+
+### Resource utilization
+
+[![Vivado post-route resource utilization bar chart](docs/images/diagnostic-build/vivado-utilization-chart.png)](docs/images/diagnostic-build/vivado-utilization-chart.png)
+
+- **LUTs:** 15,217 / 17,600 — 86.46%
+- **Registers:** 18,917 / 35,200 — 53.74%
+- **Block RAM:** 19.5 / 60 tiles — 32.50%
+- **DSPs:** 12 / 80 — 15.00%
+
+**Timing:** +0.109 ns setup slack and +0.021 ns hold slack, with zero failing setup or hold endpoints. Full counts and remaining methodology warnings are in the [hardware results](docs/HARDWARE_RESULTS.md).
+
+### Power estimate
+
+[![Vivado on-chip power summary showing 2.006 W total, component breakdown, and Low confidence](docs/images/diagnostic-build/vivado-power-summary.png)](docs/images/diagnostic-build/vivado-power-summary.png)
+
+**2.006 W estimated on-chip power**, including the ARM processing system. Vivado reports **Low confidence**, with no simulation activity file. This is an implementation estimate, not a measured board-power result.
+
+<details>
+<summary><strong>Build identity and measurement scope</strong></summary>
+
+- Saved project: `build/vivado_perf_ila_v2/mario_zybo.xpr`.
+- Saved implementation: `mario_zybo.runs/impl_1/system_wrapper_routed.dcp` inside that project directory.
+- The restored boot image retains the newer minimap and input-recovery software fixes.
+- The implementation image shows resource placement on Vivado's tile grid, not a physical die photograph or a to-scale floorplan.
+- The snapshot date shown by the viewer is the export date; the underlying diagnostic build completed December 9.
+- Source hashes, exact resource counts, and figure provenance are in [Hardware results](docs/HARDWARE_RESULTS.md).
+
+</details>
+
+## Build and run
+
+The project uses **Vivado, Vitis, and PetaLinux 2024.2**. Source preparation needs Git and Python 3.10+. ARM software builds use a Linux toolchain; board deployment uses the SDK matching the PetaLinux image.
 
 ```sh
+git clone https://github.com/S0hamJosh1/Zybo_MKDS.git
+cd Zybo_MKDS
 python scripts/fetch_dependencies.py
 python scripts/generate_config.py
 python scripts/prepare_hardware.py
 python scripts/prepare_rasterix.py
 ```
 
-Dependencies live in ignored `third_party/` checkouts. Their exact revisions are
-recorded in `dependencies.lock.json`. The downloader refuses to overwrite dirty
-dependency checkouts. Do not edit the generated configuration files by hand.
+Upstream revisions are pinned in [`dependencies.lock.json`](dependencies.lock.json). Dependencies, generated projects, and binary outputs stay outside version control.
 
-## Open the hardware in Vivado
+<details>
+<summary><strong>Create a fresh Vivado project</strong></summary>
 
-Start **Vivado 2024.2**, with no project open. In its **Tcl Console**, run:
+With no project open in Vivado 2024.2, replace the path below with your checkout and run:
 
 ```tcl
 source {C:/path/to/Zybo_MKDS/hardware/create_project.tcl}
-```
-
-Replace the path with the location of this checkout. Braces preserve spaces.
-The script creates `build/vivado/mario_zybo.xpr`, adds the sources and pin
-constraints, creates/connects the block design, and generates its HDL wrapper.
-You do **not** add every file manually through Add Sources.
-
-This is a source-level design that still needs its first Vivado validation.
-If Vivado reports an error, preserve the complete Tcl Console output. Do not
-silence IP/constraint errors to continue. Once project creation works, run:
-
-```tcl
 source {C:/path/to/Zybo_MKDS/hardware/build.tcl}
 ```
 
-That script runs synthesis/implementation, writes reports, and exports the
-bitstream and XSA only after the checked setup/hold timing paths pass. Review
-the complete timing, DRC, and CDC reports before programming the board.
-The [verified hardware handoff](artifacts/hardware/) includes the timing-closed
-bitstream, matching XSA, and routed reports for the Zybo Z7-10.
+This creates `build/vivado/mario_zybo.xpr`, runs synthesis and implementation, checks setup/hold slack, and exports the bitstream and XSA to `artifacts/hardware/`. Inspect the timing, DRC, and CDC reports before deployment.
 
-## Offline checks
+The README images describe a saved diagnostic build. Current sources include subsequent hardware work, so a fresh build is not a byte-identical reproduction of that snapshot. For the ILA build and experiment history, see the [Vivado handoff](docs/VIVADO_PERFORMANCE_HANDOFF.md).
 
-On Linux, with GCC, CMake, Python, Tcl, and optionally Icarus Verilog:
+</details>
 
-```sh
-bash scripts/check_offline.sh
-```
+<details>
+<summary><strong>Build the software and prepare Linux</strong></summary>
 
-The Tcl check verifies syntax completeness only, not Vivado IP semantics.
-Hardware synthesis and board tests are separate acceptance steps.
+Follow [Native ARM build](docs/NATIVE_BUILD.md) for the software toolchain and [Linux deployment](docs/DEPLOYMENT.md) for the matching image, SDK, DMA driver, and application bundle. The native game requires Linux/POSIX; it is not a standalone Vitis application.
 
-## Game data
-
-The prepared native port defaults to **USA (AMCE)**. It selects the US decomp
-source list and regional code paths, and retains a matching-region loader check:
+Supply your own game data. The tested build uses **USA / AMCE**:
 
 ```sh
 python scripts/check_rom.py /path/to/your/cartridge-dump.nds --region usa
 ```
 
-The supplied `Mario.adding` matches the known USA hash and has now been exercised
-through a race. Its extension is irrelevant; the file is not patched or renamed.
-European builds can select `-DMKDS_REGION=eur`, but were not runtime tested here.
-See [native ARM build and test steps](docs/NATIVE_BUILD.md).
+ROMs, extracted game assets, saves, and boot images are not included in this repository.
 
-Keep ROMs, extracted assets, save files, generated builds, and personal paths out
-of Git. Decompiled source and original game assets are separate inputs.
+</details>
 
-## Next work
+<details>
+<summary><strong>Run offline checks</strong></summary>
 
-1. Start from the exported XSA. Standalone Vitis UART and onboard BTN0–BTN3 tests passed.
-2. Build the matching PetaLinux 2024.2 image and SDK (see [deployment](docs/DEPLOYMENT.md)).
-3. Run framebuffer/input diagnostics and the asset-free FPGA DMA smoke test.
-4. Test the game, save reload and audio on the board; measure FPS, DMA latency,
-   presentation tearing and worst-case translucent-effect costs.
-5. Use those measurements to prioritize optimizations and the remaining DS
-   compatibility limits documented in the renderer guide.
+On Linux with GCC, CMake, Python, Tcl, and Icarus Verilog:
 
-See [hardware/software interface](docs/ARCHITECTURE.md) and
-[board bring-up](docs/BRINGUP.md).
+```sh
+bash scripts/check_offline.sh
+```
 
-## Upstream projects
+The script covers configuration, Python checks, Tcl syntax, host tests, and the frame-swap RTL simulation when Icarus is available. Hardware implementation and board tests are separate. More renderer and game-validation evidence is in [RasterIX integration](docs/RASTERIX.md) and the [documentation index](docs/README.md).
 
-- [RasterIX](https://github.com/ToNi3141/RasterIX), GPL-3.0-or-later.
-- [mkds-android](https://github.com/RonyxDumb/mkds-android), native game/platform starting point.
-- [Digilent board definitions](https://github.com/Digilent/vivado-boards) and
-  [pin constraints](https://github.com/Digilent/digilent-xdc).
+</details>
 
-This repository retains upstream copyright notices in derived files. The full
-third-party checkouts and their notices remain available via the pinned sources.
+<details>
+<summary><strong>Keyboard controls</strong></summary>
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Navigate / steer |
+| Z / X | DS A / B — confirm or accelerate / back or brake |
+| Enter / Right Shift | Start / Select |
+| A / S | L / R shoulder buttons |
+| C / V | DS X / Y |
+| I / J / K / L | Move the virtual stylus |
+| Space | Touch the bottom screen |
+| Esc | Quit the application |
+
+</details>
+
+## Repository map
+
+| Directory | Contents |
+| --- | --- |
+| [`hardware/`](hardware/) | Vivado project scripts, block design, RTL, and constraints |
+| [`software/`](software/) | ARM platform layer, rendering backend, and diagnostics |
+| [`linux/`](linux/) | DMA driver, device-tree integration, and PetaLinux recipes |
+| [`scripts/`](scripts/) | Dependency preparation, builds, validation, and deployment |
+| [`tests/`](tests/) | Host, renderer, and RTL regressions |
+| [`tools/`](tools/) | Board bring-up and graphics capture/replay tools |
+| [`docs/`](docs/README.md) | Architecture, build guides, measurements, and board history |
+
+## Credits
+
+Built on [RasterIX](https://github.com/ToNi3141/RasterIX), [mkds-android](https://github.com/RonyxDumb/mkds-android), and Digilent's [board definitions](https://github.com/Digilent/vivado-boards) and [constraints](https://github.com/Digilent/digilent-xdc). Implementation visualization by [fpga-design-implview](https://github.com/rardino/fpga-design-implview).
+
+Upstream copyright notices are retained in derived files. RasterIX is GPL-3.0-or-later; the pinned upstream projects retain their respective licenses. Nintendo game data is supplied separately by the user.

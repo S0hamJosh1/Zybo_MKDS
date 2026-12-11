@@ -1,5 +1,122 @@
 # Zybo port status
 
+## Current milestone — December 10, 2026
+
+Mario Kart DS has booted and reached user-controlled racing on the Zybo Z7-10.
+The final tested configuration uses the December 9 diagnostic/ILA bitstream,
+restored after the W-fog v2 experiment, with the newer minimap and input-recovery
+software fixes. Rollback boot, two hardware smoke runs, and an exact saved-scene
+comparison passed. The last recorded game launch was PID 543 after an accidental
+Escape-key exit; process IDs below are historical session records, not live status.
+
+60 FPS remains unmet. USB enumeration failures affected both tested keyboards;
+controller reset and input reopening restore access, but the root cause remains
+unconfirmed. Full physical-board race completion and exhaustive course/effect
+coverage have not been established. Automatic startup was left masked for manual
+testing. The [README hardware results](HARDWARE_RESULTS.md) identify the exact
+diagnostic build pictured in the repository.
+
+## Dated development notes
+
+The entries below preserve earlier observations and pending work at each stage.
+Later entries may supersede them; statements such as “running” refer to that
+recorded test session.
+
+**Latest: user-requested bitstream rollback.** Restored the previous working
+diagnostic BOOT.BIN (SHA256 `d40504f83ed5214cbeb1c210b0b1a204af75cd69de587bddd5d7f5fd3cd3b5b8`)
+to the verified SD card and safely ejected it. Only the boot container changed;
+the root partition, current minimap/input fixes and saves were preserved.
+The W-fog v2 boot file is retained as BOOT.WF2. Rollback boot is verified;
+two hardware smoke runs and an exact saved-scene comparison pass. Mario is
+running as PID 519 with the minimap/input fixes after an accidental Esc exit
+and relaunch. The prior process IDs below are historical. Autostart remains masked.
+Evidence and handoff: `build/sd-rollback-20261210/`.
+
+**December 10 input/minimap investigation:** repeated USB enumeration failures
+affected the original Dell 413c:2107 keyboard. Automatic input reopening is
+implemented and verified after a controller reset without restarting Mario.
+A first replacement-keyboard attempt retained the original device path and
+was inconclusive; PID 865 now explicitly uses the replacement Dell 413c:2105.
+The replacement initially worked but later developed the same USB error -71
+enumeration failures. Both keyboards are now confirmed affected; the prior
+short successful run did not establish stability. Power and the current
+bitstream remain unconfirmed hypotheses. Controller reset plus automatic
+input reopening restored the same race, as confirmed by the user. A temporary
+demo recovery helper was extended at the user's request: PID 1655 runs from
+board uptime 3226 through 5026 (30 minutes), independently of game exit, with
+a 20-second reset cooldown and no five-reset cutoff. Mario is now PID 1664;
+the previous game exited cleanly while the keyboard remained connected.
+This is a mitigation, not a root-cause fix.
+
+The missing Figure-8 minimap reproduces identically in upstream and optimized
+2D rendering. A separate CPU VRAM bank remapping regression is reproduced and
+fixed: moving an overlay bank to palette mode now restores the bank underneath.
+Host and ARM-board regressions pass, along with 160 compositor equivalence
+cases. Combined candidate `mkds-dec10-map` is installed and running; the user
+confirms the Figure-8 minimap is now correct. The live process maps the full
+128 KiB sub-background region to bank C as intended. Neither fix
+requires a new bitstream. Details: [board tests](BOARD_TEST_20261209.md).
+
+**December 10 timing repair:** the first nine-cycle W-fog implementation failed
+setup by 0.310 ns. The exact radix-4 revision now passes full routed timing at
+100 MHz: setup +0.120 ns, hold +0.006 ns, zero failing endpoints and zero routing
+errors. RTL arithmetic/stall and integration regressions pass. The bitstream,
+XSA, ILA probes and reports are exported to `artifacts/hardware_wfog_v2/`;
+the project is `build/vivado_wfog_v2/mario_zybo.xpr`. The GUI's older v1 run
+still represents the failed candidate. The updated SD card was verified by
+full 4 GiB readback and has now booted on the board. Two hardware smoke runs,
+four 100-repeat exact-frame benchmarks and 1,400 timed GPU replays pass.
+The saved Mansion frame improves from 80.344 to 27.932 ms with identical pixels;
+GPU-only time improves from 75.165 to 22.726 ms. The user confirms correct fog,
+graphics and controls in Mansion, with no black bar. Mario is running as
+`mkds-dec9-stencil` with 64 KiB commands. A confirmed Mansion driving sample
+(40 windows / 1,012 frames) averages 24.88 FPS, range 18.94–27.97; 60 FPS is
+not reached.
+
+**December 9:** the refreshed SD card boots, both benchmark pixel comparisons
+pass, and Mario reaches a user-confirmed race. A temporary matching-kernel DMA
+module fixes the reproduced context-reopen failure in consecutive smoke tests.
+A combined software candidate fixes the user-confirmed flickering black bar
+and reduces fixed-frame 3D wall time from 37.39 to 28.23 ms, including command
+buffer tuning, cached state and NEON conversion. The final 104 driving windows
+aggregate to 28.37 FPS (23.36–34.20 FPS across varying scenes), with presentation
+averaging 1.41 ms. Model, ARM pixel and repeated board smoke checks pass; the
+user confirms correct graphics and controls. Mario remains running as the
+separate `mkds-dec9-fast` candidate with 64 KiB buffers and the temporary DMA
+module. Installed boot defaults are unchanged. See
+[current board tests](BOARD_TEST_20261209.md).
+
+**Vivado performance handoff reached:** resident GPU-command replay takes
+18.251–18.252 ms with exact pixels and approximately 0.1 ms CPU time. That
+unchanged graphics workload alone misses the 16.7 ms budget. The
+[hardware handoff](VIVADO_PERFORMANCE_HANDOFF.md) specifies instrumentation,
+reproduction and acceptance checks for the next bitstream. **60 FPS has not
+been reached.** The black-bar fix itself requires no hardware change.
+
+The subsequent diagnostic ILA bitstream now boots on the board. Two smoke
+tests, the 100-repeat renderer benchmark, and 4,400 resident-command replays
+passed exact pixels. JTAG captures are saved and show drawing backpressure;
+they do not yet attribute the whole-frame bottleneck. The renderer remains
+at 28.34 ms on the retained frame and GPU replay at 18.25 ms. The user confirms
+correct Grand Prix graphics/controls with the black bar gone. Mario remains
+running; the latest short driving sample is 25.52 FPS in unmatched scenes.
+
+A subsequent stencil-state cache passes five model tests and two board smoke
+runs. Off/on/on/off trials reduce retained-frame rendering from 28.30 to
+27.77 ms with exact pixels; GPU-only replay improves only 18.253 to 18.203 ms.
+The remaining GPU workload still misses the 16.7 ms budget. The user reports
+Mario Circuit 1 faster and Luigi's Mansion slower among tested tracks; named
+track captures are the next diagnostic step. This cache requires no new bitstream.
+The named Luigi's Mansion time-trial capture isolates a major W-fog hardware
+bottleneck: 80.34 ms renderer time / 75.17 ms resident GPU replay, versus
+14.92 ms with deliberately altered Z fog. An exact nine-cycle reciprocal
+replaces the 40-cycle divider in source and passes RTL arithmetic/stall and
+integration checks. A new bitstream is now required; timing closure and board
+validation are pending. The game has been restored with correct effects on the
+current bitstream. See the latest hardware handoff section for the separate
+`vivado_wfog_v1` project. No 60 FPS claim is made.
+The December 4 shutdown and installation details below are historical.
+
 The board is shut down for Nikhil's bitstream handoff. The
 [final December 4 source checkpoint](BOARD_CLOCK_FIX.md#final-source-handoff-december-4)
 includes later compositor, frame-overlap, texture-cache and vertex-submission

@@ -204,7 +204,9 @@ The source checkpoint also includes the later performance experiments:
 For comparisons, set `MKDS_SERIAL_2D=1`, `MKDS_SERIAL_FRAMES=1`, or
 `MKDS_IMMEDIATE_MODE=1` to disable the respective optimizations.
 `MKDS_STAGED_DMA=1` is an opt-in experiment; it is off by default.
-`MKDS_COMMAND_KB` accepts 4 through 1024; unset it for the default buffer size.
+`MKDS_COMMAND_KB` now accepts 8 through 1024; unset it for the default buffer size.
+The [December 9 board tests](BOARD_TEST_20261209.md) found a crash at 4 KiB
+and measured a repeatable fixed-frame improvement at 128 KiB.
 Use `MKDS_PROFILE=1` for stage/DMA timings and `MKDS_PROFILE_2D=1` for compositor
 timings. With profiling enabled, `MKDS_PROFILE_CAPTURE=/path/frame.bin` writes
 one driving snapshot to a new file; captures contain game data and stay out of Git.
