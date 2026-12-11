@@ -14,6 +14,7 @@
 <p align="center">
   <a href="#hardware">Hardware</a> ·
   <a href="#vivado-reports">Vivado reports</a> ·
+  <a href="#gameplay">Gameplay</a> ·
   <a href="#build-and-run">Build & run</a> ·
   <a href="docs/README.md">Documentation</a>
 </p>
@@ -21,6 +22,8 @@
 Mario Kart DS running on a **Zybo Z7-10**, with the game executing natively on the Zynq ARM processor and its 3D graphics rendered by a RasterIX-based FPGA pipeline. Linux handles the platform services; the CPU composes the two DS screens for output through the board's HDMI connector.
 
 **Board milestone reached.** SD boot, FPGA rendering, keyboard input, and driving in a race have been demonstrated on hardware. This remains a work in progress: 60 FPS is not reached, and intermittent USB disconnects and rendering compatibility still need work. [Board-test notes →](docs/BOARD_TEST_20261209.md)
+
+## Hardware
 
 <p align="center">
   <a href="docs/images/diagnostic-build/placement.svg">
@@ -31,8 +34,6 @@ Mario Kart DS running on a **Zybo Z7-10**, with the game executing natively on t
 <p align="center">
   <sub>The working diagnostic build, placed and routed. Rendered with <a href="https://github.com/rardino/fpga-design-implview">fpga-design-implview</a>. Click for the vector image.</sub>
 </p>
-
-## Hardware
 
 The design splits the work across the Zynq processing system and programmable logic:
 
@@ -78,6 +79,18 @@ These captures are from the **December 9 diagnostic/ILA build**, restored to the
 - Source hashes, exact resource counts, and figure provenance are in [Hardware results](docs/HARDWARE_RESULTS.md).
 
 </details>
+
+## Gameplay
+
+<p align="center">
+  <a href="docs/images/gameplay/figure8-board.png">
+    <img src="docs/images/gameplay/figure8-board.png" alt="Mario driving on Figure-8 Circuit on the Zybo Z7-10, with both DS screens and the corrected minimap visible" width="640" />
+  </a>
+</p>
+
+<p align="center">
+  <sub>Figure-8 Circuit, captured directly from the Zybo framebuffer on December 10, 2026. W-fog v2 hardware with the minimap fix, before the diagnostic-bitstream rollback.</sub>
+</p>
 
 ## Build and run
 
