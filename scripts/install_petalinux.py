@@ -50,4 +50,4 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('project', type=Path)
     args = p.parse_args()
-    print(f'Installed/checked {install(args.project)} files. See docs/DEPLOYMENT.md for rootfs/boot settings.')
+    print(f'Installed/checked {install(args.project)} files. See README.md for rootfs/boot settings.')

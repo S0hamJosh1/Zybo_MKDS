@@ -30,8 +30,7 @@ def collect(binary_dir):
     result['build-options.txt'] = options.encode()
     for source, dest in [('linux/runtime/start-mkds', 'opt/zybo-mkds/start-mkds'),
                          ('linux/runtime/zybo-mkds.conf', 'etc/default/zybo-mkds'),
-                         ('linux/runtime/zybo-mkds.service', 'etc/systemd/system/zybo-mkds.service'),
-                         ('docs/BRINGUP.md', 'BRINGUP.md'), ('docs/DEPLOYMENT.md', 'DEPLOYMENT.md')]:
+                         ('linux/runtime/zybo-mkds.service', 'etc/systemd/system/zybo-mkds.service')]:
         result[dest] = (ROOT / source).read_bytes()
     return result
 
@@ -58,6 +57,7 @@ def main():
             info.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(info, data)
     print(f'Packaged {len(files)} asset-free files: {a.output}')
+    print('See the repository README.md for board setup and launch instructions.')
     print('No bitstream, XSA, kernel or boot image: build those in Vivado/PetaLinux first.')
 
 if __name__ == '__main__':
