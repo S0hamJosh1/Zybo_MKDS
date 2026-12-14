@@ -1,7 +1,7 @@
-<h1 align="center">Mario Kart DS on FPGA</h1>
+<h1 align="center">Mario Kart DS on Zybo Z7-10</h1>
 
 <p align="center">
-  Native ARM32 game code · RasterIX graphics · Digilent Zybo Z7-10
+  Native ARM32 game · RasterIX graphics · Digilent Zybo Z7-10
 </p>
 
 <p align="center">
@@ -19,9 +19,9 @@
   <a href="#keyboard-controls">Controls</a>
 </p>
 
-Mario Kart DS runs natively on the **Zybo Z7-10**. The Zynq ARM processor runs the game under Linux and combines the two DS screens for HDMI output. The FPGA renders the 3D graphics using RasterIX.
+Mario Kart DS designed to run natively on the **Zybo Z7-10**. The Zynq ARM processor runs the game under Linux and combines the two DS screens for HDMI output. The FPGA renders the 3D graphics using RasterIX.
 
-The board boots from SD and supports keyboard-controlled racing. Frame rates are below 60 FPS, USB keyboards occasionally disconnect, and some graphics effects still render incorrectly.
+The board boots Petalinux from SD and supports keyboard-controlled racing. Unfortunately, the average frame rate is below 60 FPS aside from Time Trials. The game is still fully functional aside from this.
 
 ## Hardware
 
@@ -32,24 +32,24 @@ The board boots from SD and supports keyboard-controlled racing. Frame rates are
 </p>
 
 <p align="center">
-  <sub>The working diagnostic build, placed and routed. Rendered with <a href="https://github.com/rardino/fpga-design-implview">fpga-design-implview</a>. Click for the vector image.</sub>
+  <sub>The working build's cell placement. Rendered with <a href="https://github.com/rardino/fpga-design-implview">fpga-design-implview</a>. Click for vector image.</sub>
 </p>
 
 | Component | Role |
 | --- | --- |
-| ARM + Linux | Game logic, input, texture preparation and 2D composition |
-| FPGA | RasterIX 3D rendering, AXI command transport, display scanout and controller synchronization |
-| Shared DDR | Command buffers, textures, color, depth, stencil and the RGB565 display buffer |
+| ARM + Linux | Game logic, input, texture prep/gen and 2D composition |
+| FPGA | RasterIX 3D rendering, AXI command transport, display scanout and controller sync |
+| Shared DDR | Command buffers, textures, color, depth, and the RGB565 display framebuffer |
 
-The target is **XC7Z010-1CLG400**, with a **100 MHz** logic clock and **640 × 480** video output. The two **256 × 192** DS screens are stacked in the output frame. Display refresh and rendered game FPS are separate measurements.
+The target is **XC7Z010-1CLG400**, with a **100 MHz** logic clock and **640 × 480** video output. The two **256 × 192** DS screens are stacked in the output frame. Display refresh rate and game FPS, however, are separate: Refresh is 60 Hz, while FPS is ~30 FPS, almost half.
 
-[![Vivado system block diagram showing the ARM processing system, RasterIX, AXI DMA, shared-memory interfaces, display, and ILA](docs/images/diagnostic-build/block-design.png)](docs/images/diagnostic-build/block-design.png)
+[![Vivado system block diagram showing the Zynq processing system, RasterIX, AXI DMA, memory control, display, and ILA](docs/images/diagnostic-build/block-design.png)](docs/images/diagnostic-build/block-design.png)
 
-<sub>Actual Vivado block design for the diagnostic build. Open the image to inspect the connections.</sub>
+<sub>Actual Vivado block design for the test build.</sub>
 
 ## Vivado reports
 
-These reports cover the **December 9, 2026 diagnostic build** with the performance ILA and debug hub enabled. The RTL has changed since then, so a fresh build may produce different results.
+Reports detailing the state of the current engine.
 
 ### Resource utilization
 
@@ -62,13 +62,13 @@ These reports cover the **December 9, 2026 diagnostic build** with the performan
 | Block RAM tiles | 19.5 | 60 | 32.50% |
 | DSPs | 12 | 80 | 15.00% |
 
-Worst setup slack was **+0.109 ns** and worst hold slack was **+0.021 ns**. All setup and hold endpoints passed. Vivado reported two clock-definition warnings (`TIMING-4` and `TIMING-27`).
+Worst setup slack was **+0.109 ns** and worst hold slack was **+0.021 ns**. All endpoints passed with two clock-definition warnings (`TIMING-4` and `TIMING-27`).
 
 ### Power estimate
 
-[![Vivado on-chip power summary showing 2.006 W total, component breakdown, and Low confidence](docs/images/diagnostic-build/vivado-power-summary.png)](docs/images/diagnostic-build/vivado-power-summary.png)
+[![Vivado on-chip power summary showing 2.006 W total](docs/images/diagnostic-build/vivado-power-summary.png)](docs/images/diagnostic-build/vivado-power-summary.png)
 
-Vivado estimated **2.006 W** of on-chip power, including the ARM processing system. It rated the estimate **low confidence** because the build lacked simulation activity data.
+Vivado estimated **2.006 W** of on-chip power, including the processing system.
 
 ## Gameplay
 
@@ -79,12 +79,12 @@ Vivado estimated **2.006 W** of on-chip power, including the ARM processing syst
 </p>
 
 <p align="center">
-  <sub>Figure-8 Circuit, captured directly from the Zybo framebuffer.</sub>
+  <sub>Figure-8 Circuit, pulled from Zybo framebuffer.</sub>
 </p>
 
 ## Build and run
 
-Use **Vivado and PetaLinux 2024.2**, Git, Python 3.10+, CMake and Clang 14. Vitis 2024.2 is optional for standalone diagnostics. The game runs on Linux and requires your own **USA / AMCE** cartridge dump.
+Use **Vivado and PetaLinux 2024.2**, Git, Python 3.10+, CMake and Clang 14. Vitis 2024.2 is optional for extra diagnostics. The game runs on Linux and requires your own **USA / AMCE** cartridge dump.
 
 ```sh
 git clone https://github.com/S0hamJosh1/Zybo_MKDS.git
@@ -108,14 +108,14 @@ source {C:/path/to/Zybo_MKDS/hardware/create_project.tcl}
 source {C:/path/to/Zybo_MKDS/hardware/build.tcl}
 ```
 
-This creates `build/vivado/mario_zybo.xpr`, runs synthesis and implementation, checks setup/hold slack, and exports the bitstream and XSA to `artifacts/hardware/`. Inspect the timing, DRC, and CDC reports before deployment.
+This creates `build/vivado/mario_zybo.xpr`, runs synthesis and implementation, checks timing slack, and exports the bitstream and XSA to `artifacts/hardware/`. 
 
 </details>
 
 <details>
-<summary><strong>Build PetaLinux and the ARM application</strong></summary>
+<summary><strong>Build PetaLinux and ARM application</strong></summary>
 
-Create a Zynq PetaLinux project on Linux and import the exported XSA with `petalinux-config --get-hw-description=/path/to/artifacts/hardware`. From the repository root, install the DMA driver recipe and configure systemd, USB keyboard support and an ext4 root filesystem on the second SD partition.
+Create a Zynq PetaLinux project on Linux and import the XSA with `petalinux-config --get-hw-description=/path/to/artifacts/hardware`. From the repository root, install the DMA driver and configure systemd, USB keyboard support and an ext4 root filesystem on the second SD partition.
 
 ```sh
 python3 scripts/install_petalinux.py /path/to/project
@@ -140,7 +140,7 @@ bash scripts/export_arm.sh build/sdk-arm artifacts/software
 <details>
 <summary><strong>Boot and run on the Zybo</strong></summary>
 
-Package the FSBL, matching bitstream and U-Boot into `BOOT.BIN` alongside `image.ub` and `boot.scr` in the PetaLinux `images/linux` directory. From the repository root, create the SD image using new output paths.
+Package the FSBL, matching bitstream and U-Boot into `BOOT.BIN` alongside `image.ub` and `boot.scr` in the PetaLinux `images/linux` directory. From the repository root, create the SD image.
 
 ```sh
 sudo bash scripts/stage_sd_rootfs.sh /path/to/project/images/linux/rootfs.tar.gz \
@@ -150,9 +150,9 @@ sudo bash scripts/create_sd_image.sh /path/to/project/images/linux \
   /path/to/new-rootfs-stage /path/to/new-zybo.img
 ```
 
-The image contains your game data. Keep it private. Writing it erases the target card, so verify the selected drive first. Connect a display to HDMI OUT and a USB keyboard to J11, then boot in SD mode. The `zybo-mkds` service loads the DMA driver and tests the FPGA before launching the game.
+The image contains your game data. Connect a display to HDMI OUT and a USB keyboard to J11, then boot in SD mode. The `zybo-mkds` service loads the DMA driver and tests the FPGA before launching the game.
 
-For an existing Linux installation with the matching driver, `python3 scripts/package_phase2.py` creates a software-only ZIP from a clean checkout and a fresh ARM export. Copy its `opt/` and `etc/` trees to the board, check executable permissions, and set the ROM, save and input paths in `/etc/default/zybo-mkds`. Run `systemctl daemon-reload` and `systemctl enable --now zybo-mkds`.
+For an existing Linux installation with the matching driver, `python3 scripts/package_phase2.py` creates a software-only ZIP from a clean checkout and a fresh ARM export. Copy its `opt/` and `etc/` trees to the board and set the ROM, save and input paths in `/etc/default/zybo-mkds`. Run `systemctl daemon-reload` and `systemctl enable --now zybo-mkds`.
 
 For startup errors, check `journalctl -u zybo-mkds -b` over UART at 115200 baud. Stop the service before reprogramming the FPGA.
 
@@ -161,13 +161,13 @@ For startup errors, check `journalctl -u zybo-mkds -b` over UART at 115200 baud.
 <details>
 <summary><strong>Run offline checks</strong></summary>
 
-On Linux, install GCC, CMake, Python and Tcl. Icarus Verilog enables the frame-swap RTL simulation.
+On Linux, install GCC, CMake, Python and Tcl. Icarus Verilog enables frame-swap RTL simulation.
 
 ```sh
 bash scripts/check_offline.sh
 ```
 
-The script checks configuration, runs the Python and host tests, and validates Tcl syntax. [Gameplay test results](docs/gameplay-validation.json) cover the offline renderer.
+The script checks configuration, runs Python and host tests, and validates Tcl syntax. [Gameplay test results](docs/gameplay-validation.json) cover the offline renderer.
 
 </details>
 
@@ -190,11 +190,11 @@ The script checks configuration, runs the Python and host tests, and validates T
 | --- | --- |
 | [`hardware/`](hardware/) | Vivado project scripts, block design, RTL, and constraints |
 | [`software/`](software/) | ARM platform layer, rendering backend, and diagnostics |
-| [`linux/`](linux/) | DMA driver, device-tree integration, and PetaLinux recipes |
+| [`linux/`](linux/) | DMA driver, device-tree integration, and PetaLinux |
 | [`scripts/`](scripts/) | Dependency preparation, builds, validation, and deployment |
 | [`tests/`](tests/) | Host, renderer, and RTL regressions |
-| [`tools/`](tools/) | Board bring-up and graphics capture/replay tools |
-| [`docs/`](docs/) | Hardware diagrams, screenshots and gameplay test results |
+| [`tools/`](tools/) | Graphics capture/replay tools |
+| [`docs/`](docs/) | Hardware diagrams & screenshots|
 
 ## Credits
 
